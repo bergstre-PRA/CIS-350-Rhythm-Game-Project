@@ -142,16 +142,16 @@ class Song:
                     self.stopped = True
                     self.paused = False
 
-        self.screen.blit(background, (0, 0))
-        self.screen.blit(overlay, (0, 0))
-        title = self.font_pause_title.render("PAUSED", True, (255, 255, 255))
-        self.screen.blit(
-            title, title.get_rect(center=(self.screen_width // 2, 200))
-        )
-        self.btn_resume.draw(self.screen)
-        self.btn_quit_song.draw(self.screen)
-        pygame.display.flip()
-        self.clock.tick(60)
+            self.screen.blit(background, (0, 0))
+            self.screen.blit(overlay, (0, 0))
+            title = self.font_pause_title.render("PAUSED", True, (255, 255, 255))
+            self.screen.blit(
+                title, title.get_rect(center=(self.screen_width // 2, 200))
+            )
+            self.btn_resume.draw(self.screen)
+            self.btn_quit_song.draw(self.screen)
+            pygame.display.flip()
+            self.clock.tick(60)
 
         self.start_time += time.perf_counter() - pause_started
         if self.channel is not None and not self.stopped:
