@@ -43,9 +43,10 @@ class Menu:
 
         # Select Song variables
         self.song_list = [
-            {"title": "Song One", "file": "songs/song_one"},
-            {"title": "Song Two", "file": "songs/song_two"},
-            {"title": "Song Three", "file": "songs/song_three"},
+            {"title": "Song One", "file": "SRGS1"},
+            {"title": "Song Two", "file": "SRGS2"},
+            {"title": "Song Three", "file": "SRGS3"},
+            {"title": "Song Four", "file": "SRGS4"},
         ]
         self.selected_song: dict | None = None
 
