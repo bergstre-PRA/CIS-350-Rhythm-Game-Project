@@ -198,7 +198,7 @@ class Song:
             return
         song_sound: pygame.mixer.Sound = pygame.mixer.Sound(self.song)
         self.song_length = song_sound.get_length()
-        pygame.mixer.Sound.play(song_sound)
+        self.channel = song_sound.play()
         self.start_time = time.perf_counter()
 
         while (self._get_current_time() + self.offset) < self.song_length:
