@@ -234,8 +234,11 @@ class Menu:
     def _start_song(self, info: dict):
         """Launch the chosen song and show the score afterwards."""
         self.selected_song = info
-        self.current_state = self.PLAY_GAME
         self.song = Song(self.screen, info["file"])
         self.song.play()
-        self.points = self.song.score.points
+        if self.song.stopped:
+            self.current_state = self.MAIN_MENU
+        else:
+            self.points = self.song.score.points
+            self.current_state = self.PLAY_GAME
         self.song = None
