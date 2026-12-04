@@ -10,7 +10,7 @@ from songs import Song
 
 
 class Menu:
-    """Contains the main menu, settings, and play flow."""
+    """Contains the main menu, settings, song selection, and play flow."""
 
     # Variables for menu states
     MAIN_MENU = "main menu"
