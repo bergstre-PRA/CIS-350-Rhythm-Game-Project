@@ -15,6 +15,7 @@ class Menu:
     # Variables for menu states
     MAIN_MENU = "main menu"
     SETTINGS = "settings"
+    SELECT_SONG = "select song"
     PLAY_GAME = "play game"
 
     def __init__(self, screen: pygame.Surface):
@@ -39,6 +40,14 @@ class Menu:
         # Settings variables
         self.volume = 50
         self.offset = 0.0
+
+        # Select Song variables
+        self.song_list = [
+            {"title": "Song One", "file": "songs/song_one"},
+            {"title": "Song Two", "file": "songs/song_two"},
+            {"title": "Song Three", "file": "songs/song_three"},
+        ]
+        self.selected_song: dict | None = None
 
         # Game variables
         self.screen = screen
@@ -93,6 +102,20 @@ class Menu:
             self.dark_gray, self.gray, self.font_button,
         )
 
+        self.btn_songs = []
+        for i, info in enumerate(self.song_list):
+            self.btn_songs.append(
+                Button(
+                    450, 200 + i * 100, 300, 80, info["title"],
+                    self.blue, self.light_blue, self.font_button,
+                )
+            )
+
+        self.btn_back_select = Button(
+            450, 700, 300, 100, "Back",
+            self.dark_gray, self.gray, self.font_button,
+        )
+
     def handle_event(self, event):
         """Handles events based on the current state of the menu.
 
@@ -104,12 +127,7 @@ class Menu:
 
         if self.current_state == self.MAIN_MENU:
             if self.btn_play.is_clicked(event):
-
-                self.current_state = self.PLAY_GAME
-                self.song = Song(self.screen)
-                self.song.play()
-                self.points = self.song.score.points
-                self.song = None
+                self.current_state = self.SELECT_SONG
             elif self.btn_settings.is_clicked(event):
                 self.current_state = self.SETTINGS
             elif self.btn_quit.is_clicked(event):
@@ -126,6 +144,15 @@ class Menu:
                 self.offset = round(max(-1.0, self.offset - 0.1), 1)
             elif self.btn_back_settings.is_clicked(event):
                 self.current_state = self.MAIN_MENU
+
+        elif self.current_state == self.SELECT_SONG:
+            if self.btn_back_select.is_clicked(event):
+                self.current_state = self.MAIN_MENU
+            else:
+                for info, button in zip(self.song_list, self.btn_songs):
+                    if button.is_clicked(event):
+                        self._start_song(info)
+                        break
 
         elif self.current_state == self.PLAY_GAME:
             if self.btn_back_play.is_clicked(event):
@@ -190,3 +217,24 @@ class Menu:
                 title_surface.get_rect(center=(self.screen_width // 2, 100)),
             )
             self.btn_back_play.draw(self.screen)
+
+        elif self.current_state == self.SELECT_SONG:
+            title_surface = self.font_title.render(
+                "SELECT SONG", True, self.white
+            )
+            self.screen.blit(
+                title_surface,
+                title_surface.get_rect(center=(self.screen_width // 2, 120)),
+            )
+            for button in self.btn_songs:
+                button.draw(self.screen)
+            self.btn_back_select.draw(self.screen)
+
+    def _start_song(self, info: dict):
+        """Launch the chosen song and show the score afterwards."""
+        self.selected_song = info
+        self.current_state = self.PLAY_GAME
+        self.song = Song(self.screen, info["file"])
+        self.song.play()
+        self.points = self.song.score.points
+        self.song = None
