@@ -29,6 +29,8 @@ class Menu:
     TAB_CUSTOM = "custom"
     SONGS_PER_PAGE = 4
 
+    DEFAULT_DIFFICULTY = "easy"
+
     def __init__(self, screen: pygame.Surface):
         """Initialize the menu with default settings and buttons."""
         self.current_state = self.MAIN_MENU
@@ -47,6 +49,7 @@ class Menu:
         # Fonts
         self.font_title = pygame.font.Font(None, 64)
         self.font_button = pygame.font.Font(None, 36)
+        self.font_panel_title = pygame.font.Font(None, 48)
 
         # Settings variables
         self.volume = 50
@@ -65,6 +68,9 @@ class Menu:
         self.song_page = 0
         self.visible_songs: list[dict] = []
         self.load_error: str = ""
+        self.panel_song: dict | None = None 
+        self.list_x = 450                    
+        self.song_rects: list[pygame.Rect] = []
 
 
         # Game variables
@@ -121,34 +127,7 @@ class Menu:
         )
 
         # Song select tabs
-        self.rect_tab_official = pygame.Rect(360, 170, 240, 50)
-        self.rect_tab_custom = pygame.Rect(600, 170, 240, 50)
-        self.btn_tab_official = Button(
-            *self.rect_tab_official, "Official",
-            self.dark_gray, self.gray, self.font_button,
-        )
-        self.btn_tab_custom = Button(
-            *self.rect_tab_custom, "Custom",
-            self.dark_gray, self.gray, self.font_button,
-        )
-
-        # Song buttons are rebuilt whenever the tab or page changes
-        self.btn_songs = []
-
-        # Paging buttons
-        self.btn_page_prev = Button(
-            250, 720, 150, 60, "< Prev",
-            self.dark_gray, self.gray, self.font_button,
-        )
-        self.btn_page_next = Button(
-            800, 720, 150, 60, "Next >",
-            self.dark_gray, self.gray, self.font_button,
-        )
-
-        self.btn_back_select = Button(
-            450, 700, 300, 100, "Back",
-            self.dark_gray, self.gray, self.font_button,
-        )
+        self._refresh_song_buttons()
 
     def handle_event(self, event):
         """Handles events based on the current state of the menu.
@@ -182,6 +161,10 @@ class Menu:
         elif self.current_state == self.SELECT_SONG:
             if self.btn_back_select.is_clicked(event):
                 self.current_state = self.MAIN_MENU
+            elif self.panel_song is not None and self.btn_panel_play.is_clicked(event):
+                self._start_song(self.panel_song)
+            elif self.panel_song is not None and self.btn_panel_close.is_clicked(event):
+                self._set_panel_song(None)
             elif self.btn_tab_official.is_clicked(event):
                 self._set_song_tab(self.TAB_OFFICIAL)
             elif self.btn_tab_custom.is_clicked(event):
@@ -198,7 +181,7 @@ class Menu:
             else:
                 for info, button in zip(self.visible_songs, self.btn_songs):
                     if button.is_clicked(event):
-                        self._start_song(info)
+                        self._set_panel_song(info)
                         break
 
         elif self.current_state == self.PLAY_GAME:
@@ -283,45 +266,41 @@ class Menu:
             )
             pygame.draw.rect(self.screen, self.white, active_rect, 3)
 
-            # Songs (or an empty message)
+            list_center = self.list_x + 150
             if self.visible_songs:
                 for button in self.btn_songs:
                     button.draw(self.screen)
+                # Outline the song whose info is open
+                if self.panel_song is not None:
+                    for rect, info in zip(self.song_rects, self.visible_songs):
+                        if info == self.panel_song:
+                            pygame.draw.rect(self.screen, self.white, rect, 3)
             else:
                 msg = self.font_button.render(
                     "No custom songs found yet.", True, self.gray
                 )
-                self.screen.blit(
-                    msg,
-                    msg.get_rect(center=(self.screen_width // 2, 400)),
-                )
+                self.screen.blit(msg, msg.get_rect(center=(list_center, 400)))
 
             pages = self._page_count()
             if pages > 1:
                 page_text = self.font_button.render(
-                    f"Page {self.song_page + 1}/{pages}", True, self.white
+                    f"{self.song_page + 1}/{pages}", True, self.white
                 )
                 self.screen.blit(
-                    page_text,
-                    page_text.get_rect(center=(self.screen_width // 2, 670)),
+                    page_text, page_text.get_rect(center=(list_center, 667))
                 )
                 if self.song_page > 0:
                     self.btn_page_prev.draw(self.screen)
                 if self.song_page < pages - 1:
                     self.btn_page_next.draw(self.screen)
 
-            if self.load_error:
-                err = self.font_button.render(self.load_error, True, self.light_red)
-                self.screen.blit(
-                    err, err.get_rect(center=(self.screen_width // 2, 650))
-                )
-
             self.btn_back_select.draw(self.screen)
+            self._draw_song_panel()
 
     def _open_song_select(self):
         """Enter song select and scan for custom songs."""
         self.load_error = ""
-
+        self.panel_song = None
         self._load_custom_songs()
         self.song_page = 0
         self._refresh_song_buttons()
@@ -353,16 +332,19 @@ class Menu:
         """Number of pages"""
         return max(1, math.ceil(len(self._current_songs()) / self.SONGS_PER_PAGE))
 
-    def _fit_text(self, text: str, max_width: int = 270) -> str:
+    def _fit_text(self, text: str, max_width: int = 270, font=None) -> str:
         """Shorten text with ..."""
-        if self.font_button.size(text)[0] <= max_width:
+        font = font or self.font_button
+        if font.size(text)[0] <= max_width:
             return text
-        while len(text) > 1 and self.font_button.size(text + "...")[0] > max_width:
+        while len(text) > 1 and font.size(text + "...")[0] > max_width:
             text = text[:-1]
         return text + "..."
 
     def _refresh_song_buttons(self):
-        """Rebuild song buttons based on the current tab and page."""
+        """Rebuild the layout and song buttons for the current tab and page."""
+        self._layout_song_select()
+
         self.song_page = max(0, min(self.song_page, self._page_count() - 1))
         start = self.song_page * self.SONGS_PER_PAGE
         self.visible_songs = self._current_songs()[
@@ -370,13 +352,133 @@ class Menu:
         ]
 
         self.btn_songs = []
+        self.song_rects = []
         for i, info in enumerate(self.visible_songs):
+            rect = pygame.Rect(self.list_x, 250 + i * 100, 300, 80)
+            self.song_rects.append(rect)
             self.btn_songs.append(
                 Button(
-                    450, 250 + i * 100, 300, 80, self._fit_text(info["title"]),
+                    *rect, self._fit_text(info["title"]),
                     self.blue, self.light_blue, self.font_button,
                 )
             )
+
+    def _layout_song_select(self):
+        """Position the song select UI."""
+        if self.panel_song is not None:
+            self.list_x = 100
+        else:
+            self.list_x = (self.screen_width - 300) // 2
+        x = self.list_x
+
+        # Tabs
+        self.rect_tab_official = pygame.Rect(x, 170, 150, 50)
+        self.rect_tab_custom = pygame.Rect(x + 150, 170, 150, 50)
+        self.btn_tab_official = Button(
+            *self.rect_tab_official, "Official",
+            self.dark_gray, self.gray, self.font_button,
+        )
+        self.btn_tab_custom = Button(
+            *self.rect_tab_custom, "Custom",
+            self.dark_gray, self.gray, self.font_button,
+        )
+
+        # Paging and back
+        self.btn_page_prev = Button(
+            x, 645, 90, 45, "<", self.dark_gray, self.gray, self.font_button,
+        )
+        self.btn_page_next = Button(
+            x + 210, 645, 90, 45, ">", self.dark_gray, self.gray, self.font_button,
+        )
+        self.btn_back_select = Button(
+            x, 700, 300, 100, "Back",
+            self.dark_gray, self.gray, self.font_button,
+        )
+
+        # Info panel on the right
+        panel_x = 470
+        self.rect_panel = pygame.Rect(
+            panel_x, 170, self.screen_width - panel_x - 70, 620
+        )
+        btn_w, btn_h = 260, 80
+        btn_y = self.rect_panel.bottom - 30 - btn_h
+        self.btn_panel_play = Button(
+            self.rect_panel.x + 30, btn_y, btn_w, btn_h, "Play",
+            self.green, self.light_green, self.font_button,
+        )
+        self.btn_panel_close = Button(
+            self.rect_panel.right - 30 - btn_w, btn_y, btn_w, btn_h, "Close",
+            self.dark_gray, self.gray, self.font_button,
+        )
+
+    def _set_panel_song(self, info: dict | None):
+        """Open the info panel for a song"""
+        self.panel_song = info
+        self.load_error = ""
+        self._refresh_song_buttons()
+
+    def _draw_song_panel(self):
+        """Draw the song and settings info box on the right side."""
+        info = self.panel_song
+        if info is None:
+            return
+
+        panel = self.rect_panel
+        pygame.draw.rect(self.screen, (30, 30, 30), panel, border_radius=12)
+        pygame.draw.rect(self.screen, self.gray, panel, 3, border_radius=12)
+
+        x = panel.x + 30
+        inner = panel.width - 60
+        value_x = x + 180
+
+        def row(label: str, value: str, y: int):
+            label_surf = self.font_button.render(label, True, self.gray)
+            self.screen.blit(label_surf, (x, y))
+            value = self._fit_text(value, inner - 180)
+            value_surf = self.font_button.render(value, True, self.white)
+            self.screen.blit(value_surf, (value_x, y))
+
+        # Title
+        title = self._fit_text(info["title"], inner, self.font_panel_title)
+        self.screen.blit(
+            self.font_panel_title.render(title, True, self.white),
+            (x, panel.y + 30),
+        )
+
+        # Song info
+        is_custom = info in self.custom_song_list
+        row("Type", "Custom song" if is_custom else "Official song", panel.y + 100)
+        row("Difficulty", self.DEFAULT_DIFFICULTY.title(), panel.y + 145)
+        row("File", info["file"], panel.y + 190)
+
+        pygame.draw.line(
+            self.screen, self.dark_gray,
+            (x, panel.y + 250), (panel.right - 30, panel.y + 250), 2,
+        )
+
+        # Settings info
+        self.screen.blit(
+            self.font_button.render("Settings", True, self.light_blue),
+            (x, panel.y + 270),
+        )
+        row("Volume", f"{self.volume}%", panel.y + 320)
+        row("Offset", f"{self.offset:.1f}", panel.y + 365)
+        hint = self._fit_text("Change these in Settings on the main menu.", inner)
+        self.screen.blit(
+            self.font_button.render(hint, True, self.gray),
+            (x, panel.y + 420),
+        )
+
+        # Load error (shown here instead of under the list)
+        if self.load_error:
+            err = self._fit_text(self.load_error, inner)
+            self.screen.blit(
+                self.font_button.render(err, True, self.light_red),
+                (x, self.btn_panel_play.rect.y - 45),
+            )
+
+        self.btn_panel_play.draw(self.screen)
+        self.btn_panel_close.draw(self.screen)
 
     def _set_song_tab(self, tab: str):
         """Switch between the official and custom song lists."""
@@ -391,7 +493,7 @@ class Menu:
         """Launch the chosen song and show the score afterwards."""
         self.selected_song = info
         self.load_error = ""
-        song = Song(self.screen, info["file"])
+        song = Song(self.screen, info["file"], self.DEFAULT_DIFFICULTY)
         if song.song is None or song.chart_notes is None:
             self.load_error = f'Could not load "{info["title"]}".'
             return
