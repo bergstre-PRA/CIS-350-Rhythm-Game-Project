@@ -21,8 +21,8 @@ class Menu:
     PLAY_GAME = "play game"
 
     # Custom song variables
-    CUSTOM_SONGS_DIR = "CustomSongs"
-    CUSTOM_SONGS_EXT = ".json"
+    CUSTOM_SONG_DIR = "CustomSongs"
+    CUSTOM_SONG_EXT = ".json"
     
     # Select tab
     TAB_OFFICIAL = "official"
@@ -321,7 +321,7 @@ class Menu:
     def _open_song_select(self):
         """Enter song select and scan for custom songs."""
         self.load_error = ""
-        
+
         self._load_custom_songs()
         self.song_page = 0
         self._refresh_song_buttons()
