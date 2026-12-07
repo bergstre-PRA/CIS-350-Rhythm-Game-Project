@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import os
 import pygame
 
 from button import Button
@@ -17,6 +19,15 @@ class Menu:
     SETTINGS = "settings"
     SELECT_SONG = "select song"
     PLAY_GAME = "play game"
+
+    # Custom song variables
+    CUSTOM_SONGS_DIR = "CustomSongs"
+    CUSTOM_SONGS_EXT = ".json"
+    
+    # Select tab
+    TAB_OFFICIAL = "official"
+    TAB_CUSTOM = "custom"
+    SONGS_PER_PAGE = 4
 
     def __init__(self, screen: pygame.Surface):
         """Initialize the menu with default settings and buttons."""
@@ -49,6 +60,12 @@ class Menu:
             {"title": "Song Four", "file": "SRGS4"},
         ]
         self.selected_song: dict | None = None
+        self.custom_song_list: list[dict] = []
+        self.song_tab = self.TAB_OFFICIAL
+        self.song_page = 0
+        self.visible_songs: list[dict] = []
+        self.load_error: str = ""
+
 
         # Game variables
         self.screen = screen
@@ -103,14 +120,30 @@ class Menu:
             self.dark_gray, self.gray, self.font_button,
         )
 
+        # Song select tabs
+        self.rect_tab_official = pygame.Rect(360, 170, 240, 50)
+        self.rect_tab_custom = pygame.Rect(600, 170, 240, 50)
+        self.btn_tab_official = Button(
+            *self.rect_tab_official, "Official",
+            self.dark_gray, self.gray, self.font_button,
+        )
+        self.btn_tab_custom = Button(
+            *self.rect_tab_custom, "Custom",
+            self.dark_gray, self.gray, self.font_button,
+        )
+
+        # Song buttons are rebuilt whenever the tab or page changes
         self.btn_songs = []
-        for i, info in enumerate(self.song_list):
-            self.btn_songs.append(
-                Button(
-                    450, 200 + i * 100, 300, 80, info["title"],
-                    self.blue, self.light_blue, self.font_button,
-                )
-            )
+
+        # Paging buttons
+        self.btn_page_prev = Button(
+            250, 720, 150, 60, "< Prev",
+            self.dark_gray, self.gray, self.font_button,
+        )
+        self.btn_page_next = Button(
+            800, 720, 150, 60, "Next >",
+            self.dark_gray, self.gray, self.font_button,
+        )
 
         self.btn_back_select = Button(
             450, 700, 300, 100, "Back",
@@ -128,7 +161,7 @@ class Menu:
 
         if self.current_state == self.MAIN_MENU:
             if self.btn_play.is_clicked(event):
-                self.current_state = self.SELECT_SONG
+                self._open_song_select()
             elif self.btn_settings.is_clicked(event):
                 self.current_state = self.SETTINGS
             elif self.btn_quit.is_clicked(event):
@@ -149,8 +182,21 @@ class Menu:
         elif self.current_state == self.SELECT_SONG:
             if self.btn_back_select.is_clicked(event):
                 self.current_state = self.MAIN_MENU
+            elif self.btn_tab_official.is_clicked(event):
+                self._set_song_tab(self.TAB_OFFICIAL)
+            elif self.btn_tab_custom.is_clicked(event):
+                self._set_song_tab(self.TAB_CUSTOM)
+            elif self.song_page > 0 and self.btn_page_prev.is_clicked(event):
+                self.song_page -= 1
+                self._refresh_song_buttons()
+            elif (
+                self.song_page < self._page_count() - 1
+                and self.btn_page_next.is_clicked(event)
+            ):
+                self.song_page += 1
+                self._refresh_song_buttons()
             else:
-                for info, button in zip(self.song_list, self.btn_songs):
+                for info, button in zip(self.visible_songs, self.btn_songs):
                     if button.is_clicked(event):
                         self._start_song(info)
                         break
@@ -225,16 +271,132 @@ class Menu:
             )
             self.screen.blit(
                 title_surface,
-                title_surface.get_rect(center=(self.screen_width // 2, 120)),
+                title_surface.get_rect(center=(self.screen_width // 2, 100)),
             )
-            for button in self.btn_songs:
-                button.draw(self.screen)
+
+            self.btn_tab_official.draw(self.screen)
+            self.btn_tab_custom.draw(self.screen)
+            active_rect = (
+                self.rect_tab_custom
+                if self.song_tab == self.TAB_CUSTOM
+                else self.rect_tab_official
+            )
+            pygame.draw.rect(self.screen, self.white, active_rect, 3)
+
+            # Songs (or an empty message)
+            if self.visible_songs:
+                for button in self.btn_songs:
+                    button.draw(self.screen)
+            else:
+                msg = self.font_button.render(
+                    "No custom songs found yet.", True, self.gray
+                )
+                self.screen.blit(
+                    msg,
+                    msg.get_rect(center=(self.screen_width // 2, 400)),
+                )
+
+            pages = self._page_count()
+            if pages > 1:
+                page_text = self.font_button.render(
+                    f"Page {self.song_page + 1}/{pages}", True, self.white
+                )
+                self.screen.blit(
+                    page_text,
+                    page_text.get_rect(center=(self.screen_width // 2, 670)),
+                )
+                if self.song_page > 0:
+                    self.btn_page_prev.draw(self.screen)
+                if self.song_page < pages - 1:
+                    self.btn_page_next.draw(self.screen)
+
+            if self.load_error:
+                err = self.font_button.render(self.load_error, True, self.light_red)
+                self.screen.blit(
+                    err, err.get_rect(center=(self.screen_width // 2, 650))
+                )
+
             self.btn_back_select.draw(self.screen)
+
+    def _open_song_select(self):
+        """Enter song select and scan for custom songs."""
+        self.load_error = ""
+        
+        self._load_custom_songs()
+        self.song_page = 0
+        self._refresh_song_buttons()
+        self.current_state = self.SELECT_SONG
+
+    def _load_custom_songs(self):
+        """Scan the custom song folder for usermade songs."""
+        self.custom_song_list = []
+        if not os.path.isdir(self.CUSTOM_SONG_DIR):
+            return
+
+        for filename in sorted(os.listdir(self.CUSTOM_SONG_DIR)):
+            base, ext = os.path.splitext(filename)
+            if ext.lower() == self.CUSTOM_SONG_EXT:
+                self.custom_song_list.append(
+                    {
+                        "title": base.replace("_", " "),
+                        "file": os.path.join(self.CUSTOM_SONG_DIR, base),
+                    }
+                )
+
+    def _current_songs(self) -> list[dict]:
+        """Return the songs for the active tab."""
+        if self.song_tab == self.TAB_CUSTOM:
+            return self.custom_song_list
+        return self.song_list
+
+    def _page_count(self) -> int:
+        """Number of pages"""
+        return max(1, math.ceil(len(self._current_songs()) / self.SONGS_PER_PAGE))
+
+    def _fit_text(self, text: str, max_width: int = 270) -> str:
+        """Shorten text with ..."""
+        if self.font_button.size(text)[0] <= max_width:
+            return text
+        while len(text) > 1 and self.font_button.size(text + "...")[0] > max_width:
+            text = text[:-1]
+        return text + "..."
+
+    def _refresh_song_buttons(self):
+        """Rebuild song buttons based on the current tab and page."""
+        self.song_page = max(0, min(self.song_page, self._page_count() - 1))
+        start = self.song_page * self.SONGS_PER_PAGE
+        self.visible_songs = self._current_songs()[
+            start:start + self.SONGS_PER_PAGE
+        ]
+
+        self.btn_songs = []
+        for i, info in enumerate(self.visible_songs):
+            self.btn_songs.append(
+                Button(
+                    450, 250 + i * 100, 300, 80, self._fit_text(info["title"]),
+                    self.blue, self.light_blue, self.font_button,
+                )
+            )
+
+    def _set_song_tab(self, tab: str):
+        """Switch between the official and custom song lists."""
+        self.load_error = ""
+
+        if tab != self.song_tab:
+            self.song_tab = tab
+            self.song_page = 0
+            self._refresh_song_buttons()
 
     def _start_song(self, info: dict):
         """Launch the chosen song and show the score afterwards."""
         self.selected_song = info
-        self.song = Song(self.screen, info["file"])
+        self.load_error = ""
+        song = Song(self.screen, info["file"])
+        if song.song is None or song.chart_notes is None:
+            self.load_error = f'Could not load "{info["title"]}".'
+            return
+
+        self.song = song
         self.song.play()
         if self.song.stopped:
             self.current_state = self.MAIN_MENU
