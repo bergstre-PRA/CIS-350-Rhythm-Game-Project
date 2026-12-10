@@ -4,6 +4,7 @@ import time
 
 import pygame
 
+from button import Button
 from charts import find_song, get_chart_notes, get_chart_data
 from judgement import JudgementLine
 from note import Note
@@ -72,6 +73,20 @@ class Song:
         self.score = Score()
         self.active_notes: pygame.sprite.Group = pygame.sprite.Group()
         
+        self.paused = False
+        self.stopped = False  # True if the player quits from the pause menu
+        self.channel: pygame.mixer.Channel | None = None
+
+        font = pygame.font.Font(None, 36)
+        self.font_pause_title = pygame.font.Font(None, 64)
+        self.btn_resume = Button(
+            450, 300, 300, 80, "Resume",
+            (46, 139, 87), (60, 179, 113), font,
+        )
+        self.btn_quit_song = Button(
+            450, 410, 300, 80, "Quit to Menu",
+            (178, 34, 34), (205, 92, 92), font,
+        )
 
     def _check_input(self):
         """Handle keyboard input for note hits."""
@@ -82,6 +97,9 @@ class Song:
             if event.type == pygame.KEYDOWN:
                 lane: int
                 match event.key:
+                    case pygame.K_ESCAPE:
+                        self.paused = True
+                        lane = -1
                     case pygame.K_d:
                         lane = 0
                     case pygame.K_f:
@@ -113,6 +131,42 @@ class Song:
                         self.notes.remove(lowest_note)
                         self.active_notes.remove(lowest_note)
                         del lowest_note
+
+    def _pause(self):
+        """Freeze the song and show the pause menu until resumed or quit."""
+        pause_started = time.perf_counter()
+        if self.channel is not None:
+            self.channel.pause()
+
+        self.draw()  # render the current frame once
+        background = self.screen.copy()
+        overlay = pygame.Surface(self.screen.get_size(), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 160))
+
+        while self.paused:
+            for event in pygame.event.get():
+                if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                    self.paused = False
+                elif self.btn_resume.is_clicked(event):
+                    self.paused = False
+                elif self.btn_quit_song.is_clicked(event):
+                    self.stopped = True
+                    self.paused = False
+
+            self.screen.blit(background, (0, 0))
+            self.screen.blit(overlay, (0, 0))
+            title = self.font_pause_title.render("PAUSED", True, (255, 255, 255))
+            self.screen.blit(
+                title, title.get_rect(center=(self.screen_width // 2, 200))
+            )
+            self.btn_resume.draw(self.screen)
+            self.btn_quit_song.draw(self.screen)
+            pygame.display.flip()
+            self.clock.tick(60)
+
+        self.start_time += time.perf_counter() - pause_started
+        if self.channel is not None and not self.stopped:
+            self.channel.unpause()
 
     def check_miss(self):
         """Miss notes that passed the judgement line without a hit."""
@@ -155,7 +209,7 @@ class Song:
             return
         song_sound: pygame.mixer.Sound = pygame.mixer.Sound(self.song)
         self.song_length = song_sound.get_length()
-        pygame.mixer.Sound.play(song_sound)
+        self.channel = song_sound.play()
         self.start_time = time.perf_counter()
         self.current_time = 0
 
@@ -165,6 +219,11 @@ class Song:
             self.current_time = self._get_current_time()
             self.update_notes()
             self._check_input()
+            if self.paused:
+                self._pause()
+                if self.stopped:
+                    break
+                continue
             self.check_miss()
             self.draw()
             self.clock.tick(60)
