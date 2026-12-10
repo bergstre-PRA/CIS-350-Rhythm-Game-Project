@@ -15,14 +15,16 @@ class ChartNote(TypedDict):
     beat: float
     length: float
     lane: int
-    hit_time: NotRequired[float]
 
 
 class ChartFile(TypedDict):
     """Dictionary structure for a chart JSON."""
 
-    name: str
+    filename: str
+    display_name : str
+    audio: str
     bpm: float
+    beats: int
     charts: dict[str, list[ChartNote]]
 
 
@@ -33,9 +35,9 @@ _cached_charts: Charts = {}
 
 
 def find_song(name: str) -> Path | None:
-    """Return the song file for a given track name."""
+    """Return the mp3 file for a given track name."""
     for file in SONGS_DIR.iterdir():
-        if file.is_file() and file.name == str(name) + ".mp3":
+        if file.is_file() and file.name == name:
             return file
     return None
 
@@ -68,7 +70,7 @@ def get_song_name(name: str) -> str | None:
     data = get_chart_data(name)
     if data is None:
         return None
-    return data["name"]
+    return data["filename"]
 
 
 def get_bpm(name: str) -> float | None:
@@ -79,34 +81,43 @@ def get_bpm(name: str) -> float | None:
     return data["bpm"]
 
 
-def beat_to_seconds(beat: float, bpm: float, start_one: bool = True) -> float:
+def beat_to_seconds(beat: float, bpm: float) -> float:
     """Convert a beat position to seconds."""
-    if start_one:
-        return (beat - 1) * 60 / bpm
-    return beat * 60 / bpm
+    return (beat - 1) * 60 / bpm
+
+def seconds_to_beat(seconds: float, bpm: float) -> float:
+    """Convert seconds to beat position."""
+    return seconds * bpm / 60 + 1
 
 
-def get_chart_notes(
-    name: str,
-    difficulty: str = "easy",
-) -> list[ChartNote] | None:
-    """Return the chart notes for the selected difficulty."""
-    data = get_chart_data(name)
-    if data is None:
-        return None
+def get_chart_notes(data: ChartFile, difficulty: str) -> list[ChartNote] | None:
+    """Return the chart notes for the Chart File."""
+    
 
     if difficulty in data["charts"]:
         beat_chart = data["charts"][difficulty]
-        bpm = data["bpm"]
         second_chart: list[ChartNote] = []
 
+        seen : list[tuple[int, float]] = []
         for note in beat_chart:
-            hit_time = note.get("hit_time", note.get("hitTime"))
-            if hit_time is None:
-                note["hit_time"] = beat_to_seconds(note["beat"], bpm)
-            else:
-                note["hit_time"] = hit_time
+            x = (note["lane"], note["beat"])
+            if x in seen:
+                continue
+            seen.append(x)
             second_chart.append(note)
 
         return second_chart
     return None
+
+def get_chart_notes_from_name(name : str, difficulty : str):
+    data = get_chart_data(name)
+    if data is None:
+        return None
+    return get_chart_notes(data, difficulty)
+
+def save_chart_file(chartFile : ChartFile):
+    path =  get_chart_file(chartFile["filename"])
+    if path is None:
+        path = CHARTS_DIR / chartFile["filename"]
+    with open(path, "w", encoding="utf-8") as file:
+        json.dump(chartFile, file, indent=4)

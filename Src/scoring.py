@@ -2,24 +2,43 @@
 
 from note import Note
 
+TIMING_RANGES: dict[str, float] = {
+        "perfect": 0.04,
+        "great": 0.08,
+        "good": 0.14,
+        "bad": 0.20,
+    }
+
+ACCURACY_SCORES: dict[str, int] = {
+    "perfect": 300,
+    "great": 100,
+    "good": 50,
+    "bad": 10,
+    "miss": 0,
+}
+
+def get_accuracy(note: Note, hit_time: float) -> str:
+        """Determine the timing quality for a note hit."""
+        note_time = note.hit_time
+        timing = hit_time - note_time
+        offset = abs(timing)
+
+        if offset <= TIMING_RANGES["perfect"]:
+            return "perfect"
+        if offset <= TIMING_RANGES["great"]:
+            return "great"
+        if offset <= TIMING_RANGES["good"]:
+            return "good"
+        if offset <= TIMING_RANGES["bad"]:
+            return "bad"
+        return "miss"
+
+def get_accuracy_score(accuracy: str) -> int:
+    """Return the score for accuracy level."""
+    return ACCURACY_SCORES[accuracy]
 
 class Score:
     """Track combo, accuracy, and score points."""
-
-    TIMING_RANGES: dict[str, float] = {
-        "perfect": 0.03,
-        "great": 0.1,
-        "good": 0.25,
-        "bad": 0.4,
-    }
-
-    ACCURACY_SCORES: dict[str, int] = {
-        "perfect": 300,
-        "great": 100,
-        "good": 50,
-        "bad": 10,
-        "miss": 0,
-    }
 
     def __init__(self):
         """Initialize the score tracker."""
@@ -36,26 +55,6 @@ class Score:
         self.letter_grade: str = "F"
         self.percent_grade: float = 1.0
 
-    def _get_accuracy(self, note: Note, hit_time: float) -> str:
-        """Determine the timing quality for a note hit."""
-        note_time = note.hit_time
-        timing = hit_time - note_time
-        offset = abs(timing)
-
-        if offset <= self.TIMING_RANGES["perfect"]:
-            return "perfect"
-        if offset <= self.TIMING_RANGES["great"]:
-            return "great"
-        if offset <= self.TIMING_RANGES["good"]:
-            return "good"
-        if offset <= self.TIMING_RANGES["bad"]:
-            return "bad"
-        return "miss"
-
-    def _get_accuracy_score(self, accuracy: str) -> int:
-        """Return the score for accuracy level."""
-        return self.ACCURACY_SCORES[accuracy]
-
     def _update_combo(self, amount: int = 1):
         """Grow the current combo and track the longest one."""
         self.combo += amount
@@ -66,8 +65,8 @@ class Score:
         temp_score: float = 0
         max_score: float = 0
         for name, num in self.accuracy.items():
-            temp_score += self._get_accuracy_score(name) * num
-            max_score += self._get_accuracy_score("perfect") * num
+            temp_score += get_accuracy_score(name) * num
+            max_score += get_accuracy_score("perfect") * num
 
         self.percent_grade = temp_score / max_score
         return self.percent_grade
@@ -100,14 +99,12 @@ class Score:
         else:
             self._update_combo()
         letter = self._update_letter_grade()
-        self.points += int(self._get_accuracy_score(accuracy) * multiplier)
+        self.points += int(get_accuracy_score(accuracy) * multiplier)
 
-        print("\n\n\n")
-        print("combo: " + str(self.combo))
-        print("Grade: " + str(letter))
-        print("This note: " + str(accuracy))
+        #UPDATE ON SCREEN SCORE
+        
 
     def score_hit(self, note: Note, hit_time: float, multiplier: float = 1):
         """Calculate accuracy of note hit and add it."""
-        accuracy = self._get_accuracy(note, hit_time)
+        accuracy = get_accuracy(note, hit_time)
         self.add_hit(accuracy, multiplier)

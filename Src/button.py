@@ -4,7 +4,7 @@
 import pygame
 
 
-class Button:
+class Button():
     """A clickable UI button."""
 
     def __init__(self, x, y, width, height, text, color, hover_color, font):
@@ -20,10 +20,10 @@ class Button:
         font = the font of the text
         """
         self.rect = pygame.Rect(x, y, width, height)
-        self.text = text
-        self.color = color
-        self.hover_color = hover_color
-        self.font = font
+        self.text : str = text
+        self.color : tuple[int,int,int] = color
+        self.hover_color : tuple[int,int,int]= hover_color
+        self.font : pygame.font.Font = font
 
     def draw(self, surface):
         """Draws the button on the given surface.
