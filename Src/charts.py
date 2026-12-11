@@ -22,7 +22,7 @@ class ChartFile(TypedDict):
 
     filename: str
     display_name : str
-    audio: str
+    audio: str | None
     bpm: float
     beats: int
     charts: dict[str, list[ChartNote]]
@@ -118,6 +118,6 @@ def get_chart_notes_from_name(name : str, difficulty : str):
 def save_chart_file(chartFile : ChartFile):
     path =  get_chart_file(chartFile["filename"])
     if path is None:
-        path = CHARTS_DIR / chartFile["filename"]
+        path = CHARTS_DIR / f'{chartFile["filename"]}.json'
     with open(path, "w", encoding="utf-8") as file:
         json.dump(chartFile, file, indent=4)

@@ -220,7 +220,7 @@ class Editor:
             300 - h // 2,
             100,
             h,
-            self.chartFile["audio"],
+            self.chartFile["audio"] or "Select Audio",
             self.pane_color,
             (100,100,100),
             self.font_24
@@ -613,7 +613,7 @@ class Editor:
                 pygame.mixer.music.stop()
                 self.btn_play.color = (150, 150, 150)
                 self.btn_play.hover_color = (100, 100, 100)
-            else:
+            elif self.audio is not None:
                 pygame.mixer.music.play()
                 pygame.mixer.music.set_pos(self._playback_time)
                 self.playback_start = perf_counter() - self._playback_time
@@ -689,11 +689,11 @@ class Editor:
         if self.note_selected is not None and not self.playing:
             if self.btn_note_beat.is_clicked(event):
                 beat = float(self._text_input(self.btn_note_beat, lambda s: self._is_pos_float(s) and float(s) >= 1, True, True))
+                match = False
                 for note in self.notes:
-                    if (note.beat, note.lane) != (beat, self.note_selected.lane):
-                        self.btn_note_beat.text = str(self.note_selected.beat)
-                    else:
-                        self.note_selected._set_beat(beat)
+                    if (note.beat, note.lane) == (beat, self.note_selected.lane):
+                        match = True
+                self.note_selected._set_beat(beat if not match else self.note_selected.beat)
             elif self.btn_note_length.is_clicked(event):
                 self.note_selected.length = float(self._text_input(self.btn_note_length, lambda s: self._is_pos_float(s), True, True))
             elif self.btn_note_lane.is_clicked(event):
@@ -760,30 +760,32 @@ class Editor:
                                 self._delete_note(note)
                                 break
 
-    def Edit(self, name : str) -> bool:
-        out : ChartFile | None = get_chart_data(name)
+    def edit(self, name: str, filename : str) -> bool:
+        out : ChartFile | None = get_chart_data(filename)
         if out is None:
-            return False
-
-        self.chartFile : ChartFile = out
-
+            out = ChartFile(
+            filename=filename,
+            display_name=name,
+            audio=None,
+            bpm=120,
+            beats=4,
+            charts={}
+        )
+        self.chartFile = out
         clock = pygame.time.Clock()
 
         if self.chartFile["charts"]:
-            if len(self.chartFile["charts"]) > 0:
-                for chart in self.chartFile["charts"]:
-                    self._change_difficulty(chart)
-                    break
-            else:
-                self._change_difficulty("easy")
-        else: return False
+            self._change_difficulty(next(iter(self.chartFile["charts"])))
+        else:
+            self._change_difficulty("easy")
 
-        self.audio = find_song(self.chartFile["audio"])
+        if self.chartFile["audio"] is None:
+            self.audio = None
+        else:
+            self.audio = find_song(self.chartFile["audio"])
 
-        if self.audio is None:
-            return False
-        
-        pygame.mixer.music.load(self.audio, "mp3")
+        if self.audio is not None:
+            pygame.mixer.music.load(self.audio, "mp3")
         self._update_note_speed(self.note_speed)
         self._init_ui()
 
@@ -818,4 +820,4 @@ if __name__ == "__main__":
     pygame.display.set_caption("Rhythm Game")
     
     e = Editor(screen)
-    e.Edit("SRGS1")
+    e.edit("Song 2", "SRGS2")

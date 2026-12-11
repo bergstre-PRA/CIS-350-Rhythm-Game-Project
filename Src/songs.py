@@ -32,10 +32,7 @@ class Song:
         for note_data in self.chart_notes:
             lane = note_data["lane"]
             beat = note_data["beat"]
-            hit_time = note_data.get("hit_time")
             length = note_data["length"]
-            if hit_time is None:
-                continue
             note = Note(lane, beat, length, self.bpm, self.screen, speed, self.judgement_line.rect.centery)
             self.notes.add(note)
         return True
@@ -45,7 +42,9 @@ class Song:
         screen: pygame.Surface,
         song: str = "SRGS1",
         difficulty: str = "easy",
-        note_speed : int = 5
+        note_speed : int = 5,
+        volume : float = 0.5,
+        offset : float = 0
     ):
         """Set up a song and judgement line."""
         self.start_time = 0
@@ -53,14 +52,16 @@ class Song:
         self.screen_height = self.screen.get_height()
         self.screen_width = self.screen.get_width()
 
+        self.song = None
+        self.chart_notes = None
         self.chart_file = get_chart_data(song)
         if self.chart_file is None:
-            return False
-        self.song = find_song(self.chart_file["audio"])
+            return
+        if self.chart_file["audio"] is not None:
+            self.song = find_song(self.chart_file["audio"])
         self.difficulty = difficulty
         self.bpm = self.chart_file["bpm"]
         self.song_length = 0
-        self.chart_notes = None
         self.judgement_line: JudgementLine = JudgementLine(
                     (255, 255, 255),
                     self.screen_width,
@@ -69,9 +70,11 @@ class Song:
                     int(self.screen_height * 0.8),
                 )
         if not self._init_notes(song, difficulty, note_speed):
-            return False
+            return
         self.score = Score()
         self.active_notes: pygame.sprite.Group = pygame.sprite.Group()
+        self.offset = offset
+        self.volume = volume
         
         self.paused = False
         self.stopped = False  # True if the player quits from the pause menu
@@ -92,6 +95,7 @@ class Song:
         """Handle keyboard input for note hits."""
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
+                self.running = False
                 pygame.quit()
             
             if event.type == pygame.KEYDOWN:
@@ -170,14 +174,16 @@ class Song:
 
     def check_miss(self):
         """Miss notes that passed the judgement line without a hit."""
+        missed = []
         for note in self.active_notes:
             if isinstance(note, Note):
                 if note.rect.centery >= self.judgement_line.rect.centery and get_accuracy(note, self.current_time) == "miss":
                     self.score.add_hit("miss")
                     note.active = False
-                    self.active_notes.remove(note)
-                    self.notes.remove(note)
-                    del note
+                    missed.append(note)
+        for note in missed:
+            self.active_notes.remove(note)
+            self.notes.remove(note)
 
     def draw(self):
         """Draw gameplay screen."""
@@ -191,7 +197,7 @@ class Song:
         self.active_notes.empty()
         for note in self.notes:
             if isinstance(note, Note):
-                if note.world_position <= note.start_pos[1]:
+                if note.world_position >= note.start_pos[1]:
                     note.active = True
                     self.active_notes.add(note)
                 else:
@@ -202,6 +208,7 @@ class Song:
         for note in self.notes:
             if isinstance(note, Note):
                 note.update_pos(self.current_time)
+        self.check_active_notes()
 
     def play(self):
         """Play the selected song until it ends."""
@@ -210,6 +217,7 @@ class Song:
         song_sound: pygame.mixer.Sound = pygame.mixer.Sound(self.song)
         self.song_length = song_sound.get_length()
         self.channel = song_sound.play()
+        self.channel.set_volume(self.volume)
         self.start_time = time.perf_counter()
         self.current_time = 0
 

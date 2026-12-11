@@ -358,8 +358,8 @@ class Menu:
             self.song_rects.append(rect)
             self.btn_songs.append(
                 Button(
-                    *rect, self._fit_text(info["title"]),
-                    self.blue, self.light_blue, self.font_button,
+                    *rect, self._fit_text(info["title"]), # type: ignore
+                    self.blue, self.light_blue, self.font_button, # type: ignore
                 )
             )
 
@@ -375,12 +375,12 @@ class Menu:
         self.rect_tab_official = pygame.Rect(x, 170, 150, 50)
         self.rect_tab_custom = pygame.Rect(x + 150, 170, 150, 50)
         self.btn_tab_official = Button(
-            *self.rect_tab_official, "Official",
-            self.dark_gray, self.gray, self.font_button,
+            *self.rect_tab_official, "Official", # type: ignore
+            self.dark_gray, self.gray, self.font_button, # type: ignore
         )
         self.btn_tab_custom = Button(
-            *self.rect_tab_custom, "Custom",
-            self.dark_gray, self.gray, self.font_button,
+            *self.rect_tab_custom, "Custom", # type: ignore
+            self.dark_gray, self.gray, self.font_button, # type: ignore
         )
 
         # Paging and back
