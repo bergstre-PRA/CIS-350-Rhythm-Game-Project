@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import datetime
+import json
 import math
 import os
 import pygame
@@ -12,18 +14,22 @@ from songs import Song
 
 
 class Menu:
-    """Contains the main menu, settings, song selection, and play flow."""
+    """Contains the main menu, leaderboard, song selection, and play flow."""
 
     # Variables for menu states
     MAIN_MENU = "main menu"
-    SETTINGS = "settings"
+    LEADERBOARD = "leaderboard"
     SELECT_SONG = "select song"
     PLAY_GAME = "play game"
 
     # Custom song variables
     CUSTOM_SONG_DIR = "CustomSongs"
     CUSTOM_SONG_EXT = ".json"
-    
+
+    # Leaderboard variables
+    LEADERBOARD_FILE = "leaderboard.json"
+    LEADERBOARD_SIZE = 10
+
     # Select tab
     TAB_OFFICIAL = "official"
     TAB_CUSTOM = "custom"
@@ -52,7 +58,7 @@ class Menu:
         self.font_button = pygame.font.Font(None, 36)
         self.font_panel_title = pygame.font.Font(None, 48)
 
-        # Settings variables
+        # Settings variables (changed from the song select panel)
         self.volume = 50
         self.offset = 0.0
 
@@ -69,11 +75,17 @@ class Menu:
         self.song_page = 0
         self.visible_songs: list[dict] = []
         self.load_error: str = ""
-        self.panel_song: dict | None = None 
-        self.list_x = 450                    
+        self.panel_song: dict | None = None
+        self.list_x = 450
         self.song_rects: list[pygame.Rect] = []
         self.difficulty: str = self.DEFAULT_DIFFICULTY
 
+        # Leaderboard variables
+        self.leaderboard: dict[str, list[dict]] = {}
+        self.lb_songs: list[dict] = list(self.song_list)
+        self.lb_index = 0
+        self.lb_difficulty: str = self.DEFAULT_DIFFICULTY
+        self._load_leaderboard()
 
         # Game variables
         self.screen = screen
@@ -96,8 +108,8 @@ class Menu:
             self.light_green,
             self.font_button,
         )
-        self.btn_settings = Button(
-            450, 340, 300, 100, "Settings",
+        self.btn_leaderboard = Button(
+            450, 340, 300, 100, "Leaderboard",
             self.blue, self.light_blue, self.font_button,
         )
         self.btn_quit = Button(
@@ -105,21 +117,8 @@ class Menu:
             self.red, self.light_red, self.font_button,
         )
 
-        # Settings buttons
-        self.btn_vol_up = Button(
-            740, 250, 60, 40, "+", self.dark_gray, self.gray, self.font_button,
-        )
-        self.btn_vol_down = Button(
-            400, 250, 60, 40, "-", self.dark_gray, self.gray, self.font_button,
-        )
-        self.btn_offset_up = Button(
-            740, 350, 60, 40, "+", self.dark_gray, self.gray, self.font_button,
-        )
-        self.btn_offset_down = Button(
-            400, 350, 60, 40, "-", self.dark_gray, self.gray, self.font_button,
-        )
-        self.btn_back_settings = Button(
-            450, 500, 300, 100, "Back",
+        self.btn_back_leaderboard = Button(
+            450, 700, 300, 100, "Back",
             self.dark_gray, self.gray, self.font_button,
         )
 
@@ -127,6 +126,9 @@ class Menu:
             450, 700, 300, 100, "Main Menu",
             self.dark_gray, self.gray, self.font_button,
         )
+
+        # Leaderboard layout
+        self._layout_leaderboard()
 
         # Song select tabs
         self._refresh_song_buttons()
@@ -143,22 +145,23 @@ class Menu:
         if self.current_state == self.MAIN_MENU:
             if self.btn_play.is_clicked(event):
                 self._open_song_select()
-            elif self.btn_settings.is_clicked(event):
-                self.current_state = self.SETTINGS
+            elif self.btn_leaderboard.is_clicked(event):
+                self._open_leaderboard()
             elif self.btn_quit.is_clicked(event):
                 quit_requested = True
 
-        elif self.current_state == self.SETTINGS:
-            if self.btn_vol_up.is_clicked(event):
-                self.volume = min(100, self.volume + 10)
-            elif self.btn_vol_down.is_clicked(event):
-                self.volume = max(0, self.volume - 10)
-            elif self.btn_offset_up.is_clicked(event):
-                self.offset = round(min(1.0, self.offset + 0.1), 1)
-            elif self.btn_offset_down.is_clicked(event):
-                self.offset = round(max(-1.0, self.offset - 0.1), 1)
-            elif self.btn_back_settings.is_clicked(event):
+        elif self.current_state == self.LEADERBOARD:
+            if self.btn_back_leaderboard.is_clicked(event):
                 self.current_state = self.MAIN_MENU
+            elif self.btn_lb_prev.is_clicked(event):
+                self._shift_lb_song(-1)
+            elif self.btn_lb_next.is_clicked(event):
+                self._shift_lb_song(1)
+            else:
+                for name, button in self.btn_lb_difficulty.items():
+                    if button.is_clicked(event):
+                        self.lb_difficulty = name
+                        break
 
         elif self.current_state == self.SELECT_SONG:
             if self.btn_back_select.is_clicked(event):
@@ -168,6 +171,11 @@ class Menu:
             elif self.panel_song is not None and self.btn_panel_close.is_clicked(event):
                 self._set_panel_song(None)
             elif self.panel_song is not None and self._handle_difficulty_click(event):
+                pass
+            elif (
+                self.panel_song is not None
+                and self._handle_panel_settings_click(event)
+            ):
                 pass
             elif self.btn_tab_official.is_clicked(event):
                 self._set_song_tab(self.TAB_OFFICIAL)
@@ -208,39 +216,11 @@ class Menu:
             )
 
             self.btn_play.draw(self.screen)
-            self.btn_settings.draw(self.screen)
+            self.btn_leaderboard.draw(self.screen)
             self.btn_quit.draw(self.screen)
 
-        elif self.current_state == self.SETTINGS:
-            title_surface = self.font_title.render(
-                "SETTINGS", True, self.white
-                )
-            self.screen.blit(
-                title_surface,
-                title_surface.get_rect(center=(self.screen_width // 2, 120)),
-            )
-
-            vol_text = self.font_button.render(
-                f"Volume: {self.volume}%", True, self.white
-            )
-            self.screen.blit(
-                vol_text,
-                vol_text.get_rect(center=(self.screen_width // 2, 270)),
-            )
-
-            offset_text = self.font_button.render(
-                f"Offset: {self.offset:.1f}", True, self.white
-            )
-            self.screen.blit(
-                offset_text,
-                offset_text.get_rect(center=(self.screen_width // 2, 370)),
-            )
-
-            self.btn_vol_down.draw(self.screen)
-            self.btn_vol_up.draw(self.screen)
-            self.btn_offset_down.draw(self.screen)
-            self.btn_offset_up.draw(self.screen)
-            self.btn_back_settings.draw(self.screen)
+        elif self.current_state == self.LEADERBOARD:
+            self._draw_leaderboard()
 
         elif self.current_state == self.PLAY_GAME:
             title_surface = self.font_title.render(
@@ -300,6 +280,201 @@ class Menu:
 
             self.btn_back_select.draw(self.screen)
             self._draw_song_panel()
+
+# Settings (volume / offset)
+
+    def _change_volume(self, delta: int):
+        """Adjust volume in steps of 10, clamped to 0-100."""
+        self.volume = max(0, min(100, self.volume + delta))
+
+    def _change_offset(self, delta: float):
+        """Adjust offset in steps of 0.1, clamped to -1.0 to 1.0."""
+        self.offset = round(max(-1.0, min(1.0, self.offset + delta)), 1)
+
+    def _handle_panel_settings_click(self, event) -> bool:
+        """Change volume/offset if one of the panel's +/- buttons was clicked."""
+        actions = (
+            (self.btn_panel_vol_down, self._change_volume, -10),
+            (self.btn_panel_vol_up, self._change_volume, 10),
+            (self.btn_panel_offset_down, self._change_offset, -0.1),
+            (self.btn_panel_offset_up, self._change_offset, 0.1),
+        )
+        for button, action, delta in actions:
+            if button.is_clicked(event):
+                action(delta)
+                return True
+        return False
+
+# Leaderboard
+
+    def _difficulty_colors(self) -> dict:
+        """Button colors for each difficulty."""
+        return {
+            "easy": (self.green, self.light_green),
+            "normal": (self.blue, self.light_blue),
+            "hard": (self.red, self.light_red),
+        }
+
+    def _score_key(self, file: str, difficulty: str) -> str:
+        """Key used to store scores for a song and difficulty."""
+        return f"{file}|{difficulty}"
+
+    def _load_leaderboard(self):
+        """Read saved scores from disk (ignores a missing or broken file)."""
+        self.leaderboard = {}
+        try:
+            with open(self.LEADERBOARD_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return
+
+        if not isinstance(data, dict):
+            return
+        for key, entries in data.items():
+            if not isinstance(entries, list):
+                continue
+            self.leaderboard[key] = [
+                e for e in entries
+                if isinstance(e, dict) and isinstance(e.get("score"), int)
+            ]
+
+    def _save_leaderboard(self):
+        """Write scores to disk."""
+        try:
+            with open(self.LEADERBOARD_FILE, "w", encoding="utf-8") as f:
+                json.dump(self.leaderboard, f, indent=2)
+        except OSError:
+            pass
+
+    def _record_score(self, file: str, difficulty: str, points: int):
+        """Add a finished run to the leaderboard and keep the top scores."""
+        if points <= 0:
+            return
+        key = self._score_key(file, difficulty)
+        entries = self.leaderboard.setdefault(key, [])
+        entries.append(
+            {"score": int(points), "date": datetime.date.today().isoformat()}
+        )
+        entries.sort(key=lambda e: e["score"], reverse=True)
+        del entries[self.LEADERBOARD_SIZE:]
+        self._save_leaderboard()
+
+    def _open_leaderboard(self):
+        """Enter the leaderboard and refresh the song list."""
+        current = (
+            self.lb_songs[self.lb_index]["file"] if self.lb_songs else None
+        )
+        self._load_custom_songs()
+        self.lb_songs = self.song_list + self.custom_song_list
+        self.lb_index = next(
+            (i for i, s in enumerate(self.lb_songs) if s["file"] == current),
+            0,
+        )
+        self.current_state = self.LEADERBOARD
+
+    def _shift_lb_song(self, delta: int):
+        """Move to the next or previous song on the leaderboard."""
+        if self.lb_songs:
+            self.lb_index = (self.lb_index + delta) % len(self.lb_songs)
+
+    def _layout_leaderboard(self):
+        """Position the leaderboard UI."""
+        cx = self.screen_width // 2
+
+        self.btn_lb_prev = Button(
+            cx - 270, 160, 60, 50, "<",
+            self.dark_gray, self.gray, self.font_button,
+        )
+        self.btn_lb_next = Button(
+            cx + 210, 160, 60, 50, ">",
+            self.dark_gray, self.gray, self.font_button,
+        )
+
+        diff_colors = self._difficulty_colors()
+        diff_w, diff_h, diff_gap = 120, 45, 10
+        total_w = len(self.DIFFICULTIES) * diff_w + (len(self.DIFFICULTIES) - 1) * diff_gap
+        start_x = cx - total_w // 2
+
+        self.rect_lb_difficulty: dict[str, pygame.Rect] = {}
+        self.btn_lb_difficulty: dict[str, Button] = {}
+        for i, name in enumerate(self.DIFFICULTIES):
+            rect = pygame.Rect(start_x + i * (diff_w + diff_gap), 225, diff_w, diff_h)
+            color, hover = diff_colors[name]
+            self.rect_lb_difficulty[name] = rect
+            self.btn_lb_difficulty[name] = Button(
+                *rect, name.title(), color, hover, self.font_button, # type: ignore
+            )
+
+        self.rect_lb_panel = pygame.Rect(cx - 300, 290, 600, 395)
+
+    def _draw_leaderboard(self):
+        """Draw the leaderboard screen."""
+        cx = self.screen_width // 2
+
+        title_surface = self.font_title.render("LEADERBOARD", True, self.white)
+        self.screen.blit(title_surface, title_surface.get_rect(center=(cx, 100)))
+
+        # Song selector
+        self.btn_lb_prev.draw(self.screen)
+        self.btn_lb_next.draw(self.screen)
+        song = self.lb_songs[self.lb_index]
+        name = self._fit_text(song["title"], 400, self.font_panel_title)
+        name_surface = self.font_panel_title.render(name, True, self.white)
+        self.screen.blit(name_surface, name_surface.get_rect(center=(cx, 185)))
+
+        # Difficulty selector
+        for button in self.btn_lb_difficulty.values():
+            button.draw(self.screen)
+        pygame.draw.rect(
+            self.screen, self.white, self.rect_lb_difficulty[self.lb_difficulty], 3
+        )
+
+        # Score table
+        panel = self.rect_lb_panel
+        pygame.draw.rect(self.screen, (30, 30, 30), panel, border_radius=12)
+        pygame.draw.rect(self.screen, self.gray, panel, 3, border_radius=12)
+
+        rank_x = panel.x + 30
+        score_x = panel.x + 130
+        date_x = panel.x + 400
+
+        for label, col_x in (("Rank", rank_x), ("Score", score_x), ("Date", date_x)):
+            self.screen.blit(
+                self.font_button.render(label, True, self.light_blue),
+                (col_x, panel.y + 15),
+            )
+        pygame.draw.line(
+            self.screen, self.dark_gray,
+            (panel.x + 30, panel.y + 50), (panel.right - 30, panel.y + 50), 2,
+        )
+
+        entries = self.leaderboard.get(
+            self._score_key(song["file"], self.lb_difficulty), []
+        )
+        if not entries:
+            msg = self.font_button.render("No scores yet.", True, self.gray)
+            self.screen.blit(msg, msg.get_rect(center=panel.center))
+        else:
+            for i, entry in enumerate(entries[:self.LEADERBOARD_SIZE]):
+                y = panel.y + 60 + i * 32
+                self.screen.blit(
+                    self.font_button.render(f"{i + 1}.", True, self.gray),
+                    (rank_x, y),
+                )
+                self.screen.blit(
+                    self.font_button.render(f"{entry['score']:,}", True, self.white),
+                    (score_x, y),
+                )
+                self.screen.blit(
+                    self.font_button.render(
+                        str(entry.get("date", "")), True, self.gray
+                    ),
+                    (date_x, y),
+                )
+
+        self.btn_back_leaderboard.draw(self.screen)
+
+# song select
 
     def _open_song_select(self):
         """Enter song select and scan for custom songs."""
@@ -414,12 +589,10 @@ class Menu:
             self.rect_panel.right - 30 - btn_w, btn_y, btn_w, btn_h, "Close",
             self.dark_gray, self.gray, self.font_button,
         )
-        diff_colors = {
-            "easy": (self.green, self.light_green),
-            "normal": (self.blue, self.light_blue),
-            "hard": (self.red, self.light_red),
-        }
-        diff_w, diff_h, diff_gap = 90, 40, 10
+
+        # Difficulty selector (inside the info panel)
+        diff_colors = self._difficulty_colors()
+        diff_w, diff_h, diff_gap = 100, 40, 10
         diff_x = self.rect_panel.x + 30 + 180
         diff_y = self.rect_panel.y + 185
 
@@ -434,6 +607,29 @@ class Menu:
             self.btn_difficulty[name] = Button(
                 *rect, name.title(), color, hover, self.font_button, # type: ignore
             )
+
+        # Volume / offset controls (inside the info panel)
+        ctrl_x = self.rect_panel.x + 30 + 180
+        ctrl_w, ctrl_h = 50, 40
+        vol_y = self.rect_panel.y + 312
+        offset_y = self.rect_panel.y + 364
+
+        self.btn_panel_vol_down = Button(
+            ctrl_x, vol_y, ctrl_w, ctrl_h, "-",
+            self.dark_gray, self.gray, self.font_button,
+        )
+        self.btn_panel_vol_up = Button(
+            ctrl_x + 170, vol_y, ctrl_w, ctrl_h, "+",
+            self.dark_gray, self.gray, self.font_button,
+        )
+        self.btn_panel_offset_down = Button(
+            ctrl_x, offset_y, ctrl_w, ctrl_h, "-",
+            self.dark_gray, self.gray, self.font_button,
+        )
+        self.btn_panel_offset_up = Button(
+            ctrl_x + 170, offset_y, ctrl_w, ctrl_h, "+",
+            self.dark_gray, self.gray, self.font_button,
+        )
 
     def _set_panel_song(self, info: dict | None):
         """Open the info panel for a song"""
@@ -461,6 +657,17 @@ class Menu:
             value = self._fit_text(value, inner - 180)
             value_surf = self.font_button.render(value, True, self.white)
             self.screen.blit(value_surf, (value_x, y))
+
+        def stepper(label: str, value: str, y: int, btn_down, btn_up):
+            label_surf = self.font_button.render(label, True, self.gray)
+            self.screen.blit(label_surf, (x, y))
+            value_surf = self.font_button.render(value, True, self.white)
+            self.screen.blit(
+                value_surf,
+                value_surf.get_rect(center=(value_x + 110, y + 12)),
+            )
+            btn_down.draw(self.screen)
+            btn_up.draw(self.screen)
 
         # Title
         title = self._fit_text(info["title"], inner, self.font_panel_title)
@@ -490,17 +697,23 @@ class Menu:
             (x, panel.y + 250), (panel.right - 30, panel.y + 250), 2,
         )
 
-        # Settings info
+        # Settings
         self.screen.blit(
             self.font_button.render("Settings", True, self.light_blue),
             (x, panel.y + 270),
         )
-        row("Volume", f"{self.volume}%", panel.y + 320)
-        row("Offset", f"{self.offset:.1f}", panel.y + 365)
-        hint = self._fit_text("Change these in Settings on the main menu.", inner)
+        stepper(
+            "Volume", f"{self.volume}%", panel.y + 320,
+            self.btn_panel_vol_down, self.btn_panel_vol_up,
+        )
+        stepper(
+            "Offset", f"{self.offset:.1f}", panel.y + 372,
+            self.btn_panel_offset_down, self.btn_panel_offset_up,
+        )
+        hint = self._fit_text("These apply to every song.", inner)
         self.screen.blit(
             self.font_button.render(hint, True, self.gray),
-            (x, panel.y + 420),
+            (x, panel.y + 430),
         )
 
         # Load error (shown here instead of under the list)
@@ -540,6 +753,7 @@ class Menu:
             self.current_state = self.MAIN_MENU
         else:
             self.points = self.song.score.points
+            self._record_score(info["file"], self.difficulty, self.points)
             self.current_state = self.PLAY_GAME
         self.song = None
 
