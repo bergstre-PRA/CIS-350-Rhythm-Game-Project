@@ -9,7 +9,7 @@ from charts import find_song, get_chart_notes, get_chart_data
 from judgement import JudgementLine
 from note import Note
 from scoring import Score, get_accuracy
-
+from hud import ScoreHUD
 
 class Song:
     """Manage gameplay for a single song track."""
@@ -72,6 +72,7 @@ class Song:
         if not self._init_notes(song, difficulty, note_speed):
             return
         self.score = Score()
+        self.hud = ScoreHUD(self.screen)
         self.active_notes: pygame.sprite.Group = pygame.sprite.Group()
         self.offset = offset
         self.volume = volume
@@ -190,6 +191,7 @@ class Song:
         self.screen.fill((30, 30, 30))
         self.screen.blit(self.judgement_line.image, self.judgement_line.rect)
         self.active_notes.draw(self.screen)
+        self.hud.draw(self.score)
         pygame.display.flip()
 
     def check_active_notes(self):

@@ -740,7 +740,10 @@ class Menu:
         """Launch the chosen song and show the score afterwards."""
         self.selected_song = info
         self.load_error = ""
-        song = Song(self.screen, info["file"], self.difficulty)
+        song = Song(
+            self.screen, info["file"], self.difficulty,
+            volume=self.volume / 100, offset=self.offset
+        )
         if song.song is None or song.chart_notes is None:
             self.load_error = (
                 f'Could not load "{info["title"]}" ({self.difficulty}).'
