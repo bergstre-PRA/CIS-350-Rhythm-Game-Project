@@ -416,7 +416,7 @@ class Menu:
         )
         diff_colors = {
             "easy": (self.green, self.light_green),
-            "medium": (self.blue, self.light_blue),
+            "normal": (self.blue, self.light_blue),
             "hard": (self.red, self.light_red),
         }
         diff_w, diff_h, diff_gap = 90, 40, 10
