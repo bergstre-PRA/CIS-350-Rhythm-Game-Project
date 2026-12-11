@@ -29,6 +29,7 @@ class Menu:
     TAB_CUSTOM = "custom"
     SONGS_PER_PAGE = 4
 
+    DIFFICULTIES = ["easy", "normal", "hard"]
     DEFAULT_DIFFICULTY = "easy"
 
     def __init__(self, screen: pygame.Surface):
@@ -71,6 +72,7 @@ class Menu:
         self.panel_song: dict | None = None 
         self.list_x = 450                    
         self.song_rects: list[pygame.Rect] = []
+        self.difficulty: str = self.DEFAULT_DIFFICULTY
 
 
         # Game variables
@@ -165,6 +167,8 @@ class Menu:
                 self._start_song(self.panel_song)
             elif self.panel_song is not None and self.btn_panel_close.is_clicked(event):
                 self._set_panel_song(None)
+            elif self.panel_song is not None and self._handle_difficulty_click(event):
+                pass
             elif self.btn_tab_official.is_clicked(event):
                 self._set_song_tab(self.TAB_OFFICIAL)
             elif self.btn_tab_custom.is_clicked(event):
@@ -410,6 +414,26 @@ class Menu:
             self.rect_panel.right - 30 - btn_w, btn_y, btn_w, btn_h, "Close",
             self.dark_gray, self.gray, self.font_button,
         )
+        diff_colors = {
+            "easy": (self.green, self.light_green),
+            "medium": (self.blue, self.light_blue),
+            "hard": (self.red, self.light_red),
+        }
+        diff_w, diff_h, diff_gap = 90, 40, 10
+        diff_x = self.rect_panel.x + 30 + 180
+        diff_y = self.rect_panel.y + 185
+
+        self.rect_difficulty: dict[str, pygame.Rect] = {}
+        self.btn_difficulty: dict[str, Button] = {}
+        for i, name in enumerate(self.DIFFICULTIES):
+            rect = pygame.Rect(
+                diff_x + i * (diff_w + diff_gap), diff_y, diff_w, diff_h
+            )
+            color, hover = diff_colors[name]
+            self.rect_difficulty[name] = rect
+            self.btn_difficulty[name] = Button(
+                *rect, name.title(), color, hover, self.font_button, # type: ignore
+            )
 
     def _set_panel_song(self, info: dict | None):
         """Open the info panel for a song"""
@@ -448,8 +472,18 @@ class Menu:
         # Song info
         is_custom = info in self.custom_song_list
         row("Type", "Custom song" if is_custom else "Official song", panel.y + 100)
-        row("Difficulty", self.DEFAULT_DIFFICULTY.title(), panel.y + 145)
-        row("File", info["file"], panel.y + 190)
+        row("File", info["file"], panel.y + 145)
+
+        # Difficulty selector
+        self.screen.blit(
+            self.font_button.render("Difficulty", True, self.gray),
+            (x, panel.y + 193),
+        )
+        for button in self.btn_difficulty.values():
+            button.draw(self.screen)
+        pygame.draw.rect(
+            self.screen, self.white, self.rect_difficulty[self.difficulty], 3
+        )
 
         pygame.draw.line(
             self.screen, self.dark_gray,
@@ -493,9 +527,11 @@ class Menu:
         """Launch the chosen song and show the score afterwards."""
         self.selected_song = info
         self.load_error = ""
-        song = Song(self.screen, info["file"], self.DEFAULT_DIFFICULTY)
+        song = Song(self.screen, info["file"], self.difficulty)
         if song.song is None or song.chart_notes is None:
-            self.load_error = f'Could not load "{info["title"]}".'
+            self.load_error = (
+                f'Could not load "{info["title"]}" ({self.difficulty}).'
+            )
             return
 
         self.song = song
@@ -506,3 +542,12 @@ class Menu:
             self.points = self.song.score.points
             self.current_state = self.PLAY_GAME
         self.song = None
+
+    def _handle_difficulty_click(self, event) -> bool:
+        """Select a difficulty if one of its buttons was clicked."""
+        for name, button in self.btn_difficulty.items():
+            if button.is_clicked(event):
+                self.difficulty = name
+                self.load_error = ""
+                return True
+        return False
