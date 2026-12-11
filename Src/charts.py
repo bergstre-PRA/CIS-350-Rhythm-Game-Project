@@ -121,3 +121,7 @@ def save_chart_file(chartFile : ChartFile):
         path = CHARTS_DIR / f'{chartFile["filename"]}.json'
     with open(path, "w", encoding="utf-8") as file:
         json.dump(chartFile, file, indent=4)
+
+def clear_cached_chart(name: str):
+    """Forget a cached chart so the next read comes from disk."""
+    _cached_charts.pop(name, None)

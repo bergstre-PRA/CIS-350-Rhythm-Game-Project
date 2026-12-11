@@ -5,10 +5,10 @@ from __future__ import annotations
 import datetime
 import json
 import math
-import os
 import pygame
 
 from button import Button
+from charts import CHARTS_DIR, clear_cached_chart, get_chart_data, get_chart_file
 from editor import Editor
 from songs import Song
 
@@ -23,7 +23,6 @@ class Menu:
     PLAY_GAME = "play game"
 
     # Custom song variables
-    CUSTOM_SONG_DIR = "CustomSongs"
     CUSTOM_SONG_EXT = ".json"
 
     # Leaderboard variables
@@ -490,20 +489,24 @@ class Menu:
         self.current_state = self.SELECT_SONG
 
     def _load_custom_songs(self):
-        """Scan the custom song folder for usermade songs."""
+        """Find charts that aren't official songs (they live in Chart Files)."""
         self.custom_song_list = []
-        if not os.path.isdir(self.CUSTOM_SONG_DIR):
+        if not CHARTS_DIR.is_dir():
             return
 
-        for filename in sorted(os.listdir(self.CUSTOM_SONG_DIR)):
-            base, ext = os.path.splitext(filename)
-            if ext.lower() == self.CUSTOM_SONG_EXT:
-                self.custom_song_list.append(
-                    {
-                        "title": base.replace("_", " "),
-                        "file": os.path.join(self.CUSTOM_SONG_DIR, base),
-                    }
-                )
+        official = {s["file"] for s in self.song_list}
+        for path in sorted(CHARTS_DIR.glob(f"*{self.CUSTOM_SONG_EXT}")):
+            base = path.stem
+            if base in official:
+                continue
+            title = base.replace("_", " ")
+            try:
+                data = get_chart_data(base)
+                if data and data.get("display_name"):
+                    title = data["display_name"]
+            except (OSError, ValueError):
+                pass
+            self.custom_song_list.append({"title": title, "file": base})
 
     def _current_songs(self) -> list[dict]:
         """Return the songs for the active tab."""
@@ -780,29 +783,28 @@ class Menu:
         return False
     
     def _open_editor(self, info: dict | None):
-        """Open the chart editor for a song, or for a brand new chart."""
+        """Open the chart editor for a custom song, or for a brand new chart."""
         if info is not None and info not in self.custom_song_list:
             return
+
         is_new = info is None
         if info is None:
-            os.makedirs(self.CUSTOM_SONG_DIR, exist_ok=True)
             n = 0
             while True:
                 base = "New_Song" if n == 0 else f"New_Song_{n}"
-                path = os.path.join(
-                    self.CUSTOM_SONG_DIR, base + self.CUSTOM_SONG_EXT
-                )
-                if not os.path.exists(path):
+                if get_chart_file(base) is None:
                     break
                 n += 1
-            name = base.replace("_", " ")
-            filename = os.path.join(self.CUSTOM_SONG_DIR, base)
+            name, filename = base.replace("_", " "), base
         else:
             name, filename = info["title"], info["file"]
 
         Editor(self.screen).edit(name, filename)
 
-        # Pick up anything that was saved in the editor
+        # Drop the cached copy so unsaved edits are discarded
+        # and saved ones are re-read from disk
+        clear_cached_chart(filename)
+
         self.load_error = ""
         self.panel_song = None
         self._load_custom_songs()
