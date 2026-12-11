@@ -9,7 +9,7 @@ import os
 import pygame
 
 from button import Button
-
+from editor import Editor
 from songs import Song
 
 
@@ -166,6 +166,8 @@ class Menu:
         elif self.current_state == self.SELECT_SONG:
             if self.btn_back_select.is_clicked(event):
                 self.current_state = self.MAIN_MENU
+            elif self._editor_allowed() and self.btn_editor.is_clicked(event):
+                self._open_editor(self.panel_song)
             elif self.panel_song is not None and self.btn_panel_play.is_clicked(event):
                 self._start_song(self.panel_song)
             elif self.panel_song is not None and self.btn_panel_close.is_clicked(event):
@@ -279,6 +281,8 @@ class Menu:
                     self.btn_page_next.draw(self.screen)
 
             self.btn_back_select.draw(self.screen)
+            if self._editor_allowed():
+                self.btn_editor.draw(self.screen)
             self._draw_song_panel()
 
 # Settings (volume / offset)
@@ -630,6 +634,12 @@ class Menu:
             ctrl_x + 170, offset_y, ctrl_w, ctrl_h, "+",
             self.dark_gray, self.gray, self.font_button,
         )
+        # Editor button (top right)
+        editor_label = "Edit Chart" if self.panel_song is not None else "New Chart"
+        self.btn_editor = Button(
+            self.screen_width - 70 - 200, 75, 200, 50, editor_label,
+            self.blue, self.light_blue, self.font_button,
+        )
 
     def _set_panel_song(self, info: dict | None):
         """Open the info panel for a song"""
@@ -768,3 +778,42 @@ class Menu:
                 self.load_error = ""
                 return True
         return False
+    
+    def _open_editor(self, info: dict | None):
+        """Open the chart editor for a song, or for a brand new chart."""
+        if info is not None and info not in self.custom_song_list:
+            return
+        is_new = info is None
+        if info is None:
+            os.makedirs(self.CUSTOM_SONG_DIR, exist_ok=True)
+            n = 0
+            while True:
+                base = "New_Song" if n == 0 else f"New_Song_{n}"
+                path = os.path.join(
+                    self.CUSTOM_SONG_DIR, base + self.CUSTOM_SONG_EXT
+                )
+                if not os.path.exists(path):
+                    break
+                n += 1
+            name = base.replace("_", " ")
+            filename = os.path.join(self.CUSTOM_SONG_DIR, base)
+        else:
+            name, filename = info["title"], info["file"]
+
+        Editor(self.screen).edit(name, filename)
+
+        # Pick up anything that was saved in the editor
+        self.load_error = ""
+        self.panel_song = None
+        self._load_custom_songs()
+        if is_new:
+            self.song_tab = self.TAB_CUSTOM
+        self.song_page = 0
+        self._refresh_song_buttons()
+
+    def _editor_allowed(self) -> bool:
+        """The editor is only available for new charts and custom songs."""
+        return (
+            self.panel_song is None
+            or self.panel_song in self.custom_song_list
+        )
