@@ -472,7 +472,3 @@ class TestClearCachedChart(TempAssetsTestCase):
         self.write_chart("Song", make_chart(filename="Song", bpm=150))
         charts.clear_cached_chart("Song")
         self.assertEqual(charts.get_chart_data("Song")["bpm"], 150)
-
-
-if __name__ == "__main__":
-    unittest.main()

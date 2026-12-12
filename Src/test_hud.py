@@ -176,6 +176,3 @@ class TestDraw(HudTestCase):
 
         self.assertTrue(self.region_is_black(below))
 
-
-if __name__ == "__main__":
-    unittest.main()
