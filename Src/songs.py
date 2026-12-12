@@ -25,7 +25,6 @@ class Song:
 
     def __init_notes(
         self,
-        song: str,
         difficulty: str,
         speed: int = 5,
     ) -> bool:
@@ -51,7 +50,7 @@ class Song:
     def __init__(
         self,
         screen: pygame.Surface,
-        song: str = "SRGS1",
+        song: str,
         difficulty: str = "easy",
         note_speed: int = 5,
         volume: float = 0.5,
@@ -79,7 +78,7 @@ class Song:
                     self.__screen_width // 2,
                     int(self.__screen_height * 0.8),
                 )
-        if not self.__init_notes(song, difficulty, note_speed):
+        if not self.__init_notes(difficulty, note_speed):
             return
         self.__score = Score()
         self.__hud = ScoreHUD(self.__screen)
