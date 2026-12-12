@@ -11,9 +11,9 @@ TIMING_RANGES: dict[str, float] = {
 
 ACCURACY_SCORES: dict[str, int] = {
     "perfect": 300,
-    "great": 100,
+    "great": 150,
     "good": 50,
-    "bad": 10,
+    "bad": 15,
     "miss": 0,
 }
 
@@ -91,7 +91,7 @@ class Score:
 
         return self.letter_grade
 
-    def add_hit(self, accuracy: str, multiplier: float = 1):
+    def add_hit(self, accuracy: str):
         """Add hit to score data."""
         self.accuracy[accuracy] += 1
         if accuracy in {"miss", "bad"}:
@@ -99,12 +99,12 @@ class Score:
         else:
             self._update_combo()
         letter = self._update_letter_grade()
-        self.points += int(get_accuracy_score(accuracy) * multiplier)
+        self.points += int(get_accuracy_score(accuracy) * min(10, max(1, self.combo)))
 
         #UPDATE ON SCREEN SCORE
         
 
-    def score_hit(self, note: Note, hit_time: float, multiplier: float = 1):
+    def score_hit(self, note: Note, hit_time: float):
         """Calculate accuracy of note hit and add it."""
         accuracy = get_accuracy(note, hit_time)
-        self.add_hit(accuracy, multiplier)
+        self.add_hit(accuracy)

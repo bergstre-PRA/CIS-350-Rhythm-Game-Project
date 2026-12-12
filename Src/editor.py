@@ -9,7 +9,7 @@ from fractions import Fraction
 from time import perf_counter
 from pathlib import Path
 from tkinter import filedialog
-import shutil 
+import shutil
 
 class Editor:
 
@@ -623,8 +623,10 @@ class Editor:
                 self.note_selected = None
         elif self.btn_end.is_clicked(event):
             #playback position moves to the farthest note
-            if len(self.current_chart) > 0:
-                self._update_playback_beat(max(self.current_chart, key=lambda n: n["beat"])["beat"])
+            if len(self.notes) > 0:
+                self._update_playback_beat(max(self.notes, key=lambda n: n.beat).beat)
+            else:
+                self._update_playback_beat(1)
                 
         elif self.btn_name.is_clicked(event):
             self.chartFile["display_name"] = self._text_input(self.btn_name, lambda s: len(s) > 0)
@@ -699,10 +701,10 @@ class Editor:
             elif self.btn_note_lane.is_clicked(event):
                 lane = int(self._text_input(self.btn_note_lane, lambda s: self._is_pos_int(s) and 0 < int(s) < 5, True, True)) - 1
                 for note in self.notes:
-                    if (note.beat, note.lane) != (self.note_selected.beat, lane):
+                    if (note.beat, note.lane) == (self.note_selected.beat, lane):
                         self.btn_note_lane.text = str(self.note_selected.lane)
                     else:
-                        self.note_selected.lane
+                        self.note_selected.lane = lane
 
         if event.type == pygame.MOUSEWHEEL and not self.playing:
             scroll = self.scroll_speed
@@ -820,4 +822,4 @@ if __name__ == "__main__":
     pygame.display.set_caption("Rhythm Game")
     
     e = Editor(screen)
-    e.edit("Song 2", "SRGS2")
+    e.edit("TESTING", "SRGS3")

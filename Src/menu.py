@@ -19,6 +19,7 @@ class Menu:
     # Variables for menu states
     MAIN_MENU = "main menu"
     LEADERBOARD = "leaderboard"
+    SETTINGS = "settings"
     SELECT_SONG = "select song"
     PLAY_GAME = "play game"
 
@@ -26,7 +27,7 @@ class Menu:
     CUSTOM_SONG_EXT = ".json"
 
     # Leaderboard variables
-    LEADERBOARD_FILE = "leaderboard.json"
+    LEADERBOARD_FILE = "Assets/leaderboard.json"
     LEADERBOARD_SIZE = 10
 
     # Select tab
@@ -304,7 +305,7 @@ class Menu:
         )
         for button, action, delta in actions:
             if button.is_clicked(event):
-                action(delta)
+                action(delta) # type: ignore
                 return True
         return False
 
@@ -791,7 +792,7 @@ class Menu:
         if info is None:
             n = 0
             while True:
-                base = "New_Song" if n == 0 else f"New_Song_{n}"
+                base = "Custom" if n == 0 else f"Custom_{n}"
                 if get_chart_file(base) is None:
                     break
                 n += 1
