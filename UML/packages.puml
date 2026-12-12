@@ -4,7 +4,11 @@ package "button" as button {
 }
 package "charts" as charts {
 }
+package "editor" as editor {
+}
 package "game" as game {
+}
+package "hud" as hud {
 }
 package "judgement" as judgement {
 }
@@ -16,13 +20,21 @@ package "scoring" as scoring {
 }
 package "songs" as songs {
 }
+editor --> button
+editor --> charts
+editor --> judgement
+editor --> note
 game --> menu
-game --> songs
+hud --> scoring
 menu --> button
+menu --> charts
+menu --> editor
 menu --> songs
 note --> charts
 scoring --> note
+songs --> button
 songs --> charts
+songs --> hud
 songs --> judgement
 songs --> note
 songs --> scoring

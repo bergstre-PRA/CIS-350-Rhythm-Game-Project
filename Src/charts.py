@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from typing import NotRequired, TypeAlias, TypedDict
+from typing import TypeAlias, TypedDict
 
 ASSETS_DIR = Path(__file__).parent.parent / "Assets"
 SONGS_DIR = ASSETS_DIR / "Songs"
@@ -21,7 +21,7 @@ class ChartFile(TypedDict):
     """Dictionary structure for a chart JSON."""
 
     filename: str
-    display_name : str
+    display_name: str
     audio: str | None
     bpm: float
     beats: int
@@ -85,20 +85,22 @@ def beat_to_seconds(beat: float, bpm: float) -> float:
     """Convert a beat position to seconds."""
     return (beat - 1) * 60 / bpm
 
+
 def seconds_to_beat(seconds: float, bpm: float) -> float:
     """Convert seconds to beat position."""
     return seconds * bpm / 60 + 1
 
 
-def get_chart_notes(data: ChartFile, difficulty: str) -> list[ChartNote] | None:
+def get_chart_notes(
+        data: ChartFile, difficulty: str
+        ) -> list[ChartNote] | None:
     """Return the chart notes for the Chart File."""
-    
 
     if difficulty in data["charts"]:
         beat_chart = data["charts"][difficulty]
         second_chart: list[ChartNote] = []
 
-        seen : list[tuple[int, float]] = []
+        seen: list[tuple[int, float]] = []
         for note in beat_chart:
             x = (note["lane"], note["beat"])
             if x in seen:
@@ -109,18 +111,23 @@ def get_chart_notes(data: ChartFile, difficulty: str) -> list[ChartNote] | None:
         return second_chart
     return None
 
-def get_chart_notes_from_name(name : str, difficulty : str):
+
+def get_chart_notes_from_name(name: str, difficulty: str):
+    """Return chart notes from name"""
     data = get_chart_data(name)
     if data is None:
         return None
     return get_chart_notes(data, difficulty)
 
-def save_chart_file(chartFile : ChartFile):
-    path =  get_chart_file(chartFile["filename"])
+
+def save_chart_file(chart_file: ChartFile):
+    """Save chart file into json."""
+    path = get_chart_file(chart_file["filename"])
     if path is None:
-        path = CHARTS_DIR / f'{chartFile["filename"]}.json'
+        path = CHARTS_DIR / f'{chart_file["filename"]}.json'
     with open(path, "w", encoding="utf-8") as file:
-        json.dump(chartFile, file, indent=4)
+        json.dump(chart_file, file, indent=4)
+
 
 def clear_cached_chart(name: str):
     """Forget a cached chart so the next read comes from disk."""

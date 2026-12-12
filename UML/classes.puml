@@ -1,136 +1,205 @@
 @startuml classes
 set namespaceSeparator none
+left to right direction
+skinparam linetype ortho
+
 class "Button" as button.Button {
   color
   font
-  hoverColor
+  hover_color
   rect
   text
+  --
   draw(surface)
   is_clicked(event)
 }
+
 class "ChartFile" as charts.ChartFile {
+  audio : str | None
+  beats : int
   bpm : float
   charts : dict[str, list[ChartNote]]
-  name : str
+  display_name : str
+  filename : str
 }
+
 class "ChartNote" as charts.ChartNote {
   beat : float
-  hitTime : NotRequired[float]
   lane : int
   length : float
 }
+
+class "Editor" as editor.Editor {
+  _btn_16 : Button
+  _btn_2 : Button
+  _btn_4 : Button
+  _btn_8 : Button
+  _btn_audio : Button
+  _btn_beats : Button
+  _btn_bpm : Button
+  _btn_easy : Button
+  _btn_end : Button
+  _btn_exit : Button
+  _btn_hard : Button
+  _btn_name : Button
+  _btn_none : Button
+  _btn_normal : Button
+  _btn_note_beat : Button
+  _btn_note_lane : Button
+  _btn_note_length : Button
+  _btn_play : Button
+  _btn_restart : Button
+  _btn_save : Button
+  _btn_speed : Button
+  _buttons : list[Button]
+  _chart_file : ChartFile
+  _note_selected : Note | None
+  _playback_line : JudgementLine
+  __add_note(beat: float, lane: int)
+  __delete_note(note: Note)
+  __handle_event(event)
+  __init_ui()
+  __set_notes(difficulty: str) -> bool
+  __text_input(btn: Button, condition: Callable[[str], bool], clear: bool, strip: bool) -> str
+  __update_chart()
+  __play_step()
+}
+
 class "Game" as game.Game {
-  clock
-  height : int
-  menu : Menu
-  running : bool
-  screen
-  width : int
+  __menu : Menu
   draw()
   handle_events()
   run()
 }
+
 class "JudgementLine" as judgement.JudgementLine {
-  image : NoneType
+  image
   rect
+  y
 }
+
 class "Menu" as menu.Menu {
-  BLACK : tuple
-  BLUE : tuple
-  DARK_GRAY : tuple
-  GRAY : tuple
-  GREEN : tuple
-  LIGHT_BLUE : tuple
-  LIGHT_GREEN : tuple
-  LIGHT_RED : tuple
+  CUSTOM_SONG_EXT : str
+  DEFAULT_DIFFICULTY : str
+  DIFFICULTIES : list
+  LEADERBOARD : str
+  LEADERBOARD_FILE : str
+  LEADERBOARD_SIZE : int
   MAIN_MENU : str
   PLAY_GAME : str
-  RED : tuple
+  SELECT_SONG : str
   SETTINGS : str
-  WHITE : tuple
-  btnBackPlay
-  btnBackSettings
-  btnOffsetDown
-  btnOffsetUp
-  btnPlay
-  btnQuit
-  btnSettings
-  btnVolDown
-  btnVolUp
-  currentState : str
-  fontButton : Font
-  fontTitle : Font
-  offset : float
-  points : int
-  screen
-  screen_width
-  song : NoneType, Song | None
-  volume : int
+  SONGS_PER_PAGE : int
+  TAB_CUSTOM : str
+  TAB_OFFICIAL : str
+  _btn_difficulty : dict[str, Button]
+  _btn_lb_difficulty : dict[str, Button]
+  _btn_back_leaderboard : Button
+  _btn_back_play : Button
+  _btn_back_select : Button
+  _btn_editor : Button
+  _btn_lb_next : Button
+  _btn_lb_prev : Button
+  _btn_leaderboard : Button
+  _btn_page_next : Button
+  _btn_page_prev : Button
+  _btn_panel_close : Button
+  _btn_panel_offset_down : Button
+  _btn_panel_offset_up : Button
+  _btn_panel_play : Button
+  _btn_panel_vol_down : Button
+  _btn_panel_vol_up : Button
+  _btn_play : Button
+  _btn_quit : Button
+  _btn_songs : list[Button]
+  _btn_tab_custom : Button
+  _btn_tab_official : Button
+  _song : Song | None
+  current_state
   draw()
   handle_event(event)
+  __open_editor(info: dict | None)
+  __start_song(info: dict)
 }
+button.Button -[hidden]right- menu.Menu
+
 class "Note" as note.Note {
-  JUDGEMENT_LINE_Y : int
-  LANE_LOCATIONS : list
-  SPAWN_OFFSET : float
   SPAWN_Y : int
-  active : bool
-  endPos : tuple
-  hitTime : float
+  active
+  beat
+  bpm
+  hit_time
   image
-  lane : int
-  length : float
+  lane
+  length
   rect
-  spawnTime
-  startPos : tuple
-  draw(screen)
-  getNewPosition(currentTime: float) -> int
-  updatePos(currentTime: float)
+  speed
+  start_pos
+  world_position
+  draw()
+  update_pos(current_time: float)
 }
+
 class "Score" as scoring.Score {
-  ACCURACY_SCORES : dict[str, int]
-  TIMING_RANGES : dict[str, float]
-  accuracy : dict[str, int]
-  combo : int
-  letterGrade : str
-  max_combo : int
-  percentGrade : float
-  points : int
-  addHit(accuracy: str, multiplier: float)
-  scoreHit(note: Note, hitTime: float, multiplier: float)
+  accuracy
+  combo
+  letter_grade
+  percent_grade
+  points
+  add_hit(accuracy: str)
+  score_hit(note: Note, hit_time: float)
 }
+
+class "ScoreHUD" as hud.ScoreHUD {
+  HEIGHT : int
+  JUDGEMENT_TIME : float
+  MARGIN : int
+  POP_TIME : float
+  WIDTH : int
+  draw(score: Score)
+}
+
 class "Song" as songs.Song {
-  active_notes
-  chart_notes : bool, list
-  clock
-  difficulty : str
-  judgementLine
-  notes
-  offset : int
+  __btn_quit_song : Button
+  __btn_resume : Button
+  __chart_file : ChartFile | None
+  __hud : ScoreHUD
+  __judgement_line : JudgementLine
+  __score : Score
+  chart_notes
   score
-  screen
-  screen_height
-  screen_width
   song
-  song_length
-  start_time : int
-  checkActiveNotes()
+  stopped
+  __init_notes(song: str, difficulty: str, speed: int) -> bool
+  check_active_notes()
   check_miss()
   draw()
-  endSong()
   play()
-  updateNotes()
+  update_notes()
 }
-button.Button --* menu.Menu : btnPlay
-button.Button --* menu.Menu : btnSettings
-button.Button --* menu.Menu : btnQuit
-button.Button --* menu.Menu : btnVolUp
-button.Button --* menu.Menu : btnVolDown
-button.Button --* menu.Menu : btnOffsetUp
-button.Button --* menu.Menu : btnOffsetDown
-button.Button --* menu.Menu : btnBackSettings
-button.Button --* menu.Menu : btnBackPlay
-judgement.JudgementLine --* songs.Song : judgementLine
-scoring.Score --* songs.Song : score
+
+editor.Editor --* button.Button : buttons
+editor.Editor ..> charts.ChartFile : edits
+editor.Editor ..> charts.ChartNote : creates
+editor.Editor ..> judgement.JudgementLine : uses
+editor.Editor ..> note.Note : creates
+menu.Menu --* button.Button : buttons
+menu.Menu ..> charts.ChartFile : loads
+menu.Menu ..> editor.Editor : opens
+menu.Menu ..> songs.Song : starts
+game.Game ..> menu.Menu : uses
+hud.ScoreHUD ..> scoring.Score : displays
+scoring.Score ..> note.Note : scores
+songs.Song --* button.Button : buttons
+songs.Song ..> charts.ChartFile : reads
+songs.Song ..> hud.ScoreHUD : uses
+songs.Song ..> judgement.JudgementLine : uses
+songs.Song ..> note.Note : manages
+songs.Song ..> scoring.Score : updates
+
+hud.ScoreHUD --* songs.Song : __hud
+judgement.JudgementLine --* editor.Editor : _playback_line
+judgement.JudgementLine --* songs.Song : __judgement_line
+menu.Menu --* game.Game : __menu
+scoring.Score --* songs.Song : __score
 @enduml

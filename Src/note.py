@@ -1,5 +1,5 @@
 """Note sprite used for rhythm gameplay."""
-
+# pylint: disable=no-member
 import pygame
 
 from charts import ASSETS_DIR, beat_to_seconds, seconds_to_beat
@@ -32,69 +32,153 @@ class Note(pygame.sprite.Sprite):
     """A falling note that moves toward the judgement line."""
     SPAWN_Y = -70
 
-    def _set_speed(self, speed : int):
-        if (speed < 11 and speed > 0):
+    def __set_speed(self, speed: int):
+        if 0 < speed < 11:
             self._approach_time = APPROACH_TIME[str(speed)]
         else:
             self._approach_time = APPROACH_TIME["5"]
-        self.speed : float = (self.judgement_line_y - self.SPAWN_Y) / self._approach_time
+        distance = self._judgement_line_y - self.SPAWN_Y
+        self._speed: float = distance / self._approach_time
 
-    def _set_bpm(self, bpm : float):
-        self.bpm = bpm
-        self.hit_time = beat_to_seconds(self.beat, bpm)
+    def __set_bpm(self, bpm: float):
+        self._bpm = bpm
+        self._hit_time = beat_to_seconds(self._beat, bpm)
 
-    def _set_beat(self, beat : float):
-        self.beat = beat
-        self.hit_time = beat_to_seconds(beat, self.bpm)
-
+    def __set_beat(self, beat: float):
+        self._beat = beat
+        self._hit_time = beat_to_seconds(beat, self._bpm)
 
     def __init__(
-        self, lane: int, beat: float, length: float, bpm : float, screen: pygame.Surface, speed: int = 5, judgement_line_y = 810
+        self, lane: int, beat: float, length: float, bpm: float,
+        screen: pygame.Surface, speed: int = 5, judgement_line_y=810
     ):
         """Initialize a note at its spawn location."""
         super().__init__()
-        
 
-        self.lane_locations = [
+        self._lane_locations = [
             330,
             510,
             690,
             880,
         ]
-        self.judgement_line_y = judgement_line_y
-        self.screen = screen
+        self._judgement_line_y = judgement_line_y
+        self._screen = screen
 
-        self.bpm = bpm
-        self.image = NOTE_RESIZED
-        self.length = length
-        self.lane = lane
-        self.hit_time = beat_to_seconds(beat, bpm)
-        self.active = False
-        self.beat = beat
-        self._set_speed(speed)
+        self._bpm = bpm
+        self._image = NOTE_RESIZED
+        self._length = length
+        self._lane = lane
+        self._hit_time = beat_to_seconds(beat, bpm)
+        self._active = False
+        self._beat = beat
+        self.__set_speed(speed)
 
-        self.start_pos : tuple[int, int]= (self.lane_locations[lane], self.SPAWN_Y)
-        self.end_pos = (self.lane_locations[lane], self.judgement_line_y)
-        self.world_position : float = self.start_pos[1]
+        self._start_pos: tuple[int, int] = (
+            self._lane_locations[lane],
+            self.SPAWN_Y,
+        )
+        self._world_position: float = self._start_pos[1]
 
-        self.rect = self.image.get_rect()
-        self.rect.center = self.start_pos
+        self._rect = self._image.get_rect()
+        self._rect.center = self._start_pos
 
-    def _get_new_position(self, current_time: float) -> int:
+    @property
+    def bpm(self):
+        """Return the song BPM."""
+        return self._bpm
+
+    @bpm.setter
+    def bpm(self, value: float):
+        self.__set_bpm(value)
+
+    @property
+    def beat(self):
+        """Return the note beat."""
+        return self._beat
+
+    @beat.setter
+    def beat(self, value: float):
+        self.__set_beat(value)
+
+    @property
+    def speed(self):
+        """Return the note speed."""
+        return self._speed
+
+    @speed.setter
+    def speed(self, value: int):
+        self.__set_speed(value)
+
+    @property
+    def length(self):
+        """Return the note length."""
+        return self._length
+
+    @length.setter
+    def length(self, value: float):
+        self._length = value
+
+    @property
+    def lane(self):
+        """Return the note lane."""
+        return self._lane
+
+    @lane.setter
+    def lane(self, value: int):
+        self._lane = value
+
+    @property
+    def active(self):
+        """Return whether the note is active."""
+        return self._active
+
+    @active.setter
+    def active(self, value: bool):
+        self._active = value
+
+    @property
+    def hit_time(self):
+        """Return the note hit time."""
+        return self._hit_time
+
+    @property
+    def world_position(self):
+        """Return the note's current world position."""
+        return self._world_position
+
+    @property
+    def start_pos(self):
+        """Return the note's starting position."""
+        return self._start_pos
+
+    @property
+    def image(self):
+        """Return the note image."""
+        return self._image
+
+    @property
+    def rect(self):
+        """Return the note sprite rectangle."""
+        return self._rect
+
+    def __get_new_position(self, current_time: float) -> int:
         """Return the note's y-position for a given time."""
-        current_beat = seconds_to_beat(current_time, self.bpm)
-        pixels_per_beat = self.speed * 60 / self.bpm
-        self.world_position = self.judgement_line_y + (current_beat - self.beat) * pixels_per_beat
-        return int(self.world_position)
+        current_beat = seconds_to_beat(current_time, self._bpm)
+        pixels_per_beat = self._speed * 60 / self._bpm
+        self._world_position = (
+            self._judgement_line_y
+            + (current_beat - self._beat) * pixels_per_beat
+            )
+        return int(self._world_position)
 
     def update_pos(self, current_time: float):
         """Move the note to its current visual position."""
-        pos = self._get_new_position(current_time)
-        self.rect.center = (self.lane_locations[self.lane], pos)
+        pos = self.__get_new_position(current_time)
+        self._rect.center = (self._lane_locations[self._lane], pos)
 
     def draw(self):
         """Draw the note if it is active."""
-        if not self.active:
+        if not self._active:
             return
 
-        self.screen.blit(self.image, self.rect)
+        self._screen.blit(self._image, self._rect)

@@ -1,5 +1,5 @@
 """Visual judgement line for note hit detection."""
-
+# pylint: disable=no-member
 import pygame
 
 
@@ -16,7 +16,22 @@ class JudgementLine(pygame.sprite.Sprite):
     ):
         """Initialize the judgement line sprite."""
         super().__init__()
-        self.image = pygame.Surface([width, height])
-        self.image.fill(color)
-        self.rect = self.image.get_rect()
-        self.rect.center = (x, y)
+        self.__image = pygame.Surface([width, height])
+        self.__image.fill(color)
+        self.__rect = self.__image.get_rect()
+        self.__rect.center = (x, y)
+
+    @property
+    def image(self):
+        """Return the judgement line image."""
+        return self.__image
+
+    @property
+    def rect(self):
+        """Return the judgement line rectangle."""
+        return self.__rect
+
+    @property
+    def y(self):
+        """Returns the y value of the judgement line"""
+        return self.__rect.centery
