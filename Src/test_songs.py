@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 
 import pygame
 
-import song as song_module  # <-- adjust if your file is named differently
+import songs as song_module  # <-- adjust if your file is named differently
 
 SCREEN_SIZE = (1200, 900)
 JUDGEMENT_Y = int(SCREEN_SIZE[1] * 0.8)  # 720, matches Song.__init__
@@ -490,4 +490,3 @@ class TestPlay(SongTestCase):
             s.play()
 
         self.assertEqual(s.update_notes.call_count, 1)
-        
