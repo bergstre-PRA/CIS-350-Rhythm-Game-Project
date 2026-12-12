@@ -223,7 +223,3 @@ class TestDraw(ButtonTestCase):
     def test_draw_returns_none(self):
         with patch("pygame.mouse.get_pos", return_value=(0, 0)):
             self.assertIsNone(self.button.draw(self.surface))
-
-
-if __name__ == "__main__":
-    unittest.main()
